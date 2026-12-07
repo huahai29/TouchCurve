@@ -839,6 +839,7 @@ public final class MainActivity extends Activity {
                 "听取当前图表摘要",
                 speedText,
                 volumeText,
+                hapticStatus(),
                 cloudText
         };
         new AlertDialog.Builder(this)
@@ -856,6 +857,8 @@ public final class MainActivity extends Activity {
                     } else if (which == 3) {
                         showVolumeDialog();
                     } else if (which == 4) {
+                        showHapticStrengthDialog();
+                    } else if (which == 5) {
                         showCloudConfigDialog();
                     }
                 })
@@ -922,7 +925,6 @@ public final class MainActivity extends Activity {
                     hapticStrength = strengths[selected];
                     prefs.edit().putString(KEY_TURN_HAPTICS, hapticStrength.name()).apply();
                     chartView.setHapticStrength(hapticStrength);
-                    chartView.vibrateTurn();
                     libraryHapticBtn.updateContent(0, hapticStatus(), p.brandInk,
                             UiTheme.filledButton(this, p, p.surfaceAlt, 0, 18), null);
                     dialog.dismiss();

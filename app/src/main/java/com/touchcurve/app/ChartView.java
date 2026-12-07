@@ -693,7 +693,7 @@ final class ChartView extends View {
     }
 
     @SuppressWarnings("deprecation")
-    void vibrateTurn() {
+    private void vibrateTurn() {
         if (vibrator == null || !vibrator.hasVibrator()) return;
         try {
             if (Build.VERSION.SDK_INT >= 26) {
