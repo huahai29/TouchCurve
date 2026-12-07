@@ -19,6 +19,7 @@
     <string name="cloud_cleared">已切回离线本地问答模式</string>
 
     <string name="chart_switcher_label">示例图表切换</string>
+    <string name="chart_picker_title">快速切换图表</string>
     <string name="quality_exact">精确数值</string>
     <string name="quality_estimated">图像估读</string>
     <string name="quality_trend_only">走势可听</string>
@@ -50,8 +51,21 @@
     <string name="cd_next">下一个数据点</string>
     <string name="cd_speak">朗读当前点数据</string>
     <string name="cd_send">发送问题</string>
+    <string name="cd_voice_input">语音输入问题</string>
     <string name="cd_settings">打开云端与连接设置</string>
     <string name="cd_summary">听取图表摘要</string>
+    <string name="cd_theme_toggle">切换浅色与高对比深色模式</string>
+    <string name="cd_chart_picker">点击切换当前图表</string>
+    <string name="cd_speed">切换走势播放倍速，当前 %1$s</string>
+
+    <string name="theme_switched_dark">已切换至低视力高对比深色模式</string>
+    <string name="theme_switched_light">已切换至温润浅色模式</string>
+    <string name="theme_label_dark">高对比深色模式（已开启）</string>
+    <string name="theme_label_light">温润浅色模式（当前）</string>
+    <string name="theme_switch_btn">切换显示主题</string>
+
+    <string name="voice_prompt">请说出您想查询的图表问题</string>
+    <string name="voice_unavailable">当前设备未安装可用的语音识别服务，请使用键盘或快捷问题。</string>
 
     <string name="point_readout">%1$s，%2$s %3$s。</string>
     <string name="point_missing_readout">%1$s，%2$s%3$s（走势仍可触听）。</string>
@@ -63,9 +77,10 @@
 
     <string name="qa_heading">智能问答</string>
     <string name="qa_empty_title">对当前图表有任何疑问？</string>
-    <string name="qa_empty_desc">可以直接点击下方问题，或输入你想核对的数值、区间与差距。</string>
+    <string name="qa_empty_desc">点击下方快捷问题，或用语音、键盘询问数值、下降区间与两组差距。</string>
     <string name="summary_button">听摘要</string>
-    <string name="question_hint">输入图表问题，如：哪段下降过？</string>
+    <string name="clear_chat">清空对话</string>
+    <string name="question_hint">输入或语音提问，如：哪段下降过？</string>
     <string name="ask_button">提问</string>
     <string name="asking_progress">正在分析问题并核对数据…</string>
     <string name="status_ok">确定结论</string>
@@ -84,10 +99,12 @@
 
     <string name="library_heading">图表与设置</string>
     <string name="library_section_charts">内置演示图表</string>
+    <string name="library_section_appearance">显示与低视力辅助</string>
     <string name="library_section_cloud">端云协同设置</string>
     <string name="library_section_guide">触听与读屏说明</string>
     <string name="library_active_badge">当前使用</string>
-    <string name="library_guide_text">1. 在「探索」页按住图表横向滑动，音高随曲线高低变化，经过峰谷或两线交点会轻振提示。\n2. 使用双线对比或「上一个点 / 下一个点」可逐点查数，开启 TalkBack 时支持焦点与进度条左右调节。\n3. 在「问答」页听取摘要或提问后，可点击「回到数据点 / 回到区间」直接在图上核对。</string>
+    <string name="library_appearance_desc">支持一键切换高对比深色模式（黑底高亮曲线），减轻畏光并提升曲线辨识度；两条曲线同时以不同音色（柔和正弦波 / 泛音音色）与线型区分。</string>
+    <string name="library_guide_text">1. 在「探索」页按住图表横向滑动，音高随曲线高低变化，两条曲线具有不同音色，经过峰谷或交点会轻振提示。\n2. 支持 0.75× / 1.0× / 1.5× 倍速播放整体走势；点击上一点/下一点时附带短促音高提示，兼容 TalkBack 焦点操作。\n3. 在「问答」页支持语音提问与分段摘要，每段定量结论均可点击「回到数据点 / 回到区间」在图上核对。</string>
 
     <string name="audio_unavailable">无法播放音调，请检查手机的媒体音频。</string>
     <string name="empty_question_tip">请先输入问题，或点击快捷提问。</string>

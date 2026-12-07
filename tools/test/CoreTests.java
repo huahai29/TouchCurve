@@ -72,6 +72,27 @@ public final class CoreTests {
         osc.render(oneSecond, 410);
         check(oneSecond[0] == 0, "new tone begins at silence");
         equal(410, measuredHz(oneSecond, 24000, 48000));
+
+        // Dual-series harmonic timbre (timbre = 1)
+        Oscillator harmonic = new Oscillator(RATE);
+        harmonic.setTimbre(1);
+        check(harmonic.timbre() == 1, "timbre set to 1");
+        short[] harmonicWave = new short[RATE];
+        harmonic.reset(410);
+        harmonic.render(harmonicWave, 410);
+        check(harmonicWave[0] == 0, "harmonic tone begins at silence");
+        equal(410, measuredHz(harmonicWave, 24000, 48000));
+        boolean differsFromSine = false;
+        for (int i = 24000; i < 26000; i++) {
+            if (Math.abs(harmonicWave[i] - oneSecond[i]) > 250) {
+                differsFromSine = true;
+                break;
+            }
+        }
+        check(differsFromSine, "timbre 1 produces distinct harmonic waveform from sine");
+        for (short s : harmonicWave) {
+            check(Math.abs((int) s) < 5600, "harmonic timbre within safe digital amplitude");
+        }
     }
 
     private static void testV03ContractAndDemoCharts() {

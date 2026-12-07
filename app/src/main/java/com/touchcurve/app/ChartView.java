@@ -28,8 +28,9 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Interactive multi-sensory line chart supporting 1-2 series, error bars,
- * range highlighting, trend playback, haptic feature ticks, and TalkBack exploration.
+ * Interactive multi-sensory line chart supporting Light & High-Contrast Dark palettes,
+ * floating value tooltips, live pitch Hz indicator, playback speed control,
+ * distinct dual-series audio timbres, haptic feature ticks, and TalkBack exploration.
  */
 final class ChartView extends View {
     interface Listener {
@@ -38,9 +39,6 @@ final class ChartView extends View {
         void onPlaybackStateChanged(boolean playing);
         void onTouchExplorationStarted();
     }
-
-    private static final int[] LINE_COLORS = {UiTheme.TEAL, UiTheme.PLUM};
-    private static final int[] FILL_TOP_COLORS = {0x38006B5F, 0x336B3282};
 
     private final TonePlayer tone;
     private final Listener listener;
@@ -52,7 +50,9 @@ final class ChartView extends View {
     private final RectF badgeRect = new RectF();
     private final DashPathEffect seriesDash;
     private final DashPathEffect subtleDash;
+    private final DashPathEffect legendDash;
 
+    private UiTheme.Palette palette;
     private ChartContract.Chart chart;
     private List<ChartContract.FeatureMarker> features = Collections.emptyList();
     private int activeSeries;
@@ -61,23 +61,41 @@ final class ChartView extends View {
     private int highlightStart = -1;
     private int highlightEnd = -1;
     private String highlightBadge;
+    private float playbackSpeed = 1.0f;
 
     private int pointer = MotionEvent.INVALID_POINTER_ID;
     private ValueAnimator playbackAnimator;
     private boolean playbackToneStarted;
+    private double livePitchHz = Double.NaN;
     private int lastHapticMarkerIdx = -1;
     private long lastHapticMs;
 
-    ChartView(Context context, ChartContract.Chart initialChart, TonePlayer tone, Listener listener) {
+    ChartView(Context context, ChartContract.Chart initialChart, UiTheme.Palette palette,
+              TonePlayer tone, Listener listener) {
         super(context);
+        this.palette = palette;
         this.tone = tone;
         this.listener = listener;
         this.vibrator = context.getSystemService(Vibrator.class);
         this.seriesDash = new DashPathEffect(new float[]{dp(7), dp(5)}, 0);
         this.subtleDash = new DashPathEffect(new float[]{dp(4), dp(4)}, 0);
+        this.legendDash = new DashPathEffect(new float[]{dp(3.5f), dp(2.5f)}, 0);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         setFocusable(true);
         setChart(initialChart);
+    }
+
+    void setPalette(UiTheme.Palette newPalette) {
+        this.palette = newPalette;
+        invalidate();
+    }
+
+    void setPlaybackSpeed(float speed) {
+        this.playbackSpeed = Math.max(0.5f, Math.min(2.0f, speed));
+    }
+
+    float playbackSpeed() {
+        return playbackSpeed;
     }
 
     void setChart(ChartContract.Chart newChart) {
@@ -171,8 +189,19 @@ final class ChartView extends View {
         if (pointer != MotionEvent.INVALID_POINTER_ID || isPlaying() || !canStep(direction)) {
             return false;
         }
-        setCursor(stepTarget(direction), true);
+        int target = stepTarget(direction);
+        setCursor(target, true);
+        playDiscreteStepCue(target);
         return true;
+    }
+
+    void playDiscreteStepCue(int pointIndex) {
+        if (pointer != MotionEvent.INVALID_POINTER_ID || isPlaying()) return;
+        double ratio = chart.heightRatio(activeSeries, pointIndex);
+        double hz = ChartEngine.frequencyForHeightRatio(ratio);
+        if (!Double.isNaN(hz)) {
+            tone.playStepBlip(hz, activeSeries);
+        }
     }
 
     void playRange(int startIndex, int endIndex, Runnable onComplete) {
@@ -182,25 +211,28 @@ final class ChartView extends View {
         int e = Math.max(s, Math.min(chart.pointCount() - 1, endIndex));
         if (s == e) {
             setCursor(s, true);
+            playDiscreteStepCue(s);
             if (onComplete != null) onComplete.run();
             return;
         }
         lastHapticMarkerIdx = -1;
         playbackToneStarted = false;
-        long durationMs = Math.max(1400L, (e - s) * 650L);
+        long baseMs = Math.max(1350L, (e - s) * 680L);
+        long durationMs = Math.max(750L, Math.round(baseMs / playbackSpeed));
         ValueAnimator animator = ValueAnimator.ofFloat((float) s, (float) e);
         animator.setDuration(durationMs);
         animator.setInterpolator(new LinearInterpolator());
         animator.addUpdateListener(anim -> {
             if (playbackAnimator != anim) return;
             float pos = (Float) anim.getAnimatedValue();
-            setCursor(pos, false);
-            checkFeatureCross(pos);
             double ratio = ChartEngine.interpolatedHeightRatio(chart, activeSeries, pos);
             double hz = ChartEngine.frequencyForHeightRatio(ratio);
+            livePitchHz = hz;
+            setCursor(pos, false);
+            checkFeatureCross(pos);
             if (!Double.isNaN(hz)) {
                 if (!playbackToneStarted) {
-                    tone.startTone(hz);
+                    tone.startTone(hz, activeSeries);
                     playbackToneStarted = true;
                 } else {
                     tone.retune(hz);
@@ -220,11 +252,14 @@ final class ChartView extends View {
                 if (playbackAnimator == animation) {
                     playbackAnimator = null;
                     playbackToneStarted = false;
+                    livePitchHz = Double.NaN;
                     tone.stopTone();
                     listener.onPlaybackStateChanged(false);
                     if (!cancelled) {
                         setCursor(e, false);
                         if (onComplete != null) onComplete.run();
+                    } else {
+                        invalidate();
                     }
                 }
             }
@@ -243,8 +278,10 @@ final class ChartView extends View {
             ValueAnimator anim = playbackAnimator;
             playbackAnimator = null;
             playbackToneStarted = false;
+            livePitchHz = Double.NaN;
             anim.cancel();
             tone.stopTone();
+            invalidate();
             if (notify) listener.onPlaybackStateChanged(false);
         }
     }
@@ -256,14 +293,16 @@ final class ChartView extends View {
 
     private void cancelDragOnly() {
         pointer = MotionEvent.INVALID_POINTER_ID;
+        livePitchHz = Double.NaN;
         tone.stopTone();
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
+        invalidate();
     }
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         float leftInset = Math.min(dp(46), w / 4f);
-        plot.set(leftInset, dp(26), Math.max(leftInset + 1, w - dp(22)), Math.max(dp(44), h - dp(34)));
+        plot.set(leftInset, dp(32), Math.max(leftInset + 1, w - dp(22)), Math.max(dp(50), h - dp(34)));
         rebuildPaths();
     }
 
@@ -272,17 +311,23 @@ final class ChartView extends View {
         super.onDraw(canvas);
         if (chart == null || plot.width() <= 1 || plot.height() <= 1) return;
 
-        // Clean borderless elevated white stage (shadow handled by View elevation)
         paint.setShader(null);
         paint.setPathEffect(null);
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(UiTheme.SURFACE);
+        paint.setColor(palette.surface);
         canvas.drawRoundRect(0, 0, getWidth(), getHeight(), dp(20), dp(20), paint);
+        if (palette.dark) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(1));
+            paint.setColor(palette.border);
+            canvas.drawRoundRect(dp(0.5f), dp(0.5f), getWidth() - dp(0.5f), getHeight() - dp(0.5f),
+                    dp(20), dp(20), paint);
+        }
 
+        drawTopCanvasHeader(canvas);
         drawGridAndAxes(canvas);
         drawHighlightBand(canvas);
 
-        // Draw inactive series first, then active series on top with gradient fill
         if (chart.seriesCount() == 2) {
             int other = 1 - activeSeries;
             drawSeries(canvas, other, false);
@@ -291,7 +336,80 @@ final class ChartView extends View {
         drawSeries(canvas, activeSeries, true);
 
         drawFeatureHalos(canvas);
-        drawCursorAndCompareOverlay(canvas);
+        drawCursorAndOverlay(canvas);
+    }
+
+    private void drawTopCanvasHeader(Canvas canvas) {
+        // Left: Y-axis unit or relative trend hint
+        paint.setStyle(Paint.Style.FILL);
+        paint.setTextAlign(Paint.Align.LEFT);
+        paint.setTypeface(Typeface.DEFAULT_BOLD);
+        paint.setTextSize(dp(11));
+        paint.setColor(palette.inkMuted);
+        String yCaption = chart.yAxis.domain != null
+                ? (chart.yAxis.unit != null && !chart.yAxis.unit.isEmpty() ? ("单位：" + chart.yAxis.unit) : "")
+                : getContext().getString(R.string.relative_trend_axis);
+        if (!yCaption.isEmpty()) {
+            canvas.drawText(yCaption, dp(16), dp(19), paint);
+        }
+
+        // Right: Live Pitch Hz Pill while sounding, or crisp geometric legend while idle
+        boolean sounding = (pointer != MotionEvent.INVALID_POINTER_ID || isPlaying())
+                && !Double.isNaN(livePitchHz);
+        if (sounding) {
+            String hzLabel = "♪ " + Math.round(livePitchHz) + " Hz";
+            paint.setTextSize(dp(11));
+            paint.setTypeface(Typeface.DEFAULT_BOLD);
+            float w = paint.measureText(hzLabel) + dp(14);
+            float right = getWidth() - dp(14);
+            badgeRect.set(right - w, dp(6), right, dp(24));
+            int bg = activeSeries == 0 ? palette.tealSoft : palette.plumSoft;
+            int fg = seriesColor(activeSeries);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(bg);
+            canvas.drawRoundRect(badgeRect, dp(9), dp(9), paint);
+            paint.setColor(fg);
+            paint.setTextAlign(Paint.Align.CENTER);
+            canvas.drawText(hzLabel, badgeRect.centerX(), badgeRect.bottom - dp(5), paint);
+            paint.setTypeface(Typeface.DEFAULT);
+            return;
+        }
+
+        // Geometric inline legend at top-right
+        float cursorRight = getWidth() - dp(16);
+        float centerY = dp(15);
+        for (int s = chart.seriesCount() - 1; s >= 0; s--) {
+            String name = chart.seriesName(s);
+            boolean active = comparing || s == activeSeries;
+            int color = seriesColor(s);
+            paint.setTypeface(active ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            paint.setTextSize(dp(11));
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(active ? color : palette.inkMuted);
+            paint.setTextAlign(Paint.Align.RIGHT);
+            canvas.drawText(name, cursorRight, centerY + dp(4), paint);
+            float nameW = paint.measureText(name);
+            float glyphRight = cursorRight - nameW - dp(5);
+            float glyphLeft = glyphRight - dp(16);
+
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(2));
+            paint.setColor(color);
+            paint.setPathEffect(s == 0 ? null : legendDash);
+            canvas.drawLine(glyphLeft, centerY, glyphRight, centerY, paint);
+            paint.setPathEffect(null);
+
+            paint.setStyle(Paint.Style.FILL);
+            float midX = (glyphLeft + glyphRight) / 2f;
+            float r = dp(2.7f);
+            if (s == 0) {
+                canvas.drawCircle(midX, centerY, r, paint);
+            } else {
+                canvas.drawRect(midX - r, centerY - r, midX + r, centerY + r, paint);
+            }
+            cursorRight = glyphLeft - dp(12);
+        }
+        paint.setTypeface(Typeface.DEFAULT);
     }
 
     private void drawGridAndAxes(Canvas canvas) {
@@ -304,7 +422,7 @@ final class ChartView extends View {
             float y = yAtRatio(frac);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(dp(1));
-            paint.setColor(tick == 0 ? UiTheme.DIVIDER : 0xFFEEF3F2);
+            paint.setColor(tick == 0 ? palette.divider : palette.gridLine);
             paint.setPathEffect(tick == 0 ? null : subtleDash);
             canvas.drawLine(plot.left, y, plot.right, y, paint);
             paint.setPathEffect(null);
@@ -312,31 +430,17 @@ final class ChartView extends View {
             if (chart.yAxis.domain != null) {
                 double val = chart.yAxis.domain.min + frac * (chart.yAxis.domain.max - chart.yAxis.domain.min);
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(UiTheme.INK_MUTED);
+                paint.setColor(palette.inkMuted);
                 canvas.drawText(ChartEngine.formatNumber(val), plot.left - dp(8), y + dp(4), paint);
             }
         }
 
-        // Top-left axis unit or relative trend hint
-        paint.setStyle(Paint.Style.FILL);
-        paint.setTextAlign(Paint.Align.LEFT);
-        paint.setTextSize(dp(11));
-        paint.setColor(UiTheme.INK_MUTED);
-        String yCaption = chart.yAxis.domain != null
-                ? (chart.yAxis.unit != null && !chart.yAxis.unit.isEmpty() ? chart.yAxis.unit : "")
-                : getContext().getString(R.string.relative_trend_axis);
-        if (!yCaption.isEmpty()) {
-            canvas.drawText(yCaption, dp(14), dp(16), paint);
-        }
-
-        // Subtle baseline & left axis
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(dp(1.1f));
-        paint.setColor(UiTheme.DIVIDER);
+        paint.setColor(palette.divider);
         canvas.drawLine(plot.left, plot.top, plot.left, plot.bottom, paint);
         canvas.drawLine(plot.left, plot.bottom, plot.right, plot.bottom, paint);
 
-        // X-axis point labels with active capsule highlight
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTextSize(dp(12));
         int nearest = (int) Math.round(cursor);
@@ -347,13 +451,14 @@ final class ChartView extends View {
                 float w = paint.measureText(label) + dp(14);
                 badgeRect.set(x - w / 2f, plot.bottom + dp(6), x + w / 2f, plot.bottom + dp(25));
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(UiTheme.ACCENT_SOFT);
+                paint.setColor(comparing ? palette.accentSoft
+                        : (activeSeries == 0 ? palette.tealSoft : palette.plumSoft));
                 canvas.drawRoundRect(badgeRect, dp(10), dp(10), paint);
-                paint.setColor(UiTheme.ACCENT);
+                paint.setColor(comparing ? palette.accent : seriesColor(activeSeries));
                 paint.setTypeface(Typeface.DEFAULT_BOLD);
             } else {
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(UiTheme.INK_SECONDARY);
+                paint.setColor(palette.inkSecondary);
                 paint.setTypeface(Typeface.DEFAULT);
             }
             canvas.drawText(label, x, plot.bottom + dp(20), paint);
@@ -370,12 +475,12 @@ final class ChartView extends View {
             x1 += dp(8);
         }
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0x22B34414);
+        paint.setColor(palette.accentBand);
         canvas.drawRect(x0, plot.top, x1, plot.bottom, paint);
 
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(dp(1.2f));
-        paint.setColor(UiTheme.ACCENT);
+        paint.setColor(palette.accent);
         paint.setPathEffect(subtleDash);
         canvas.drawLine(x0, plot.top, x0, plot.bottom, paint);
         canvas.drawLine(x1, plot.top, x1, plot.bottom, paint);
@@ -383,33 +488,38 @@ final class ChartView extends View {
 
         if (highlightBadge != null && !highlightBadge.isEmpty()) {
             paint.setTextSize(dp(11));
+            paint.setTypeface(Typeface.DEFAULT_BOLD);
             float textW = paint.measureText(highlightBadge);
             float pillW = textW + dp(14);
             float pillH = dp(20);
             float cx = Math.max(plot.left + pillW / 2f, Math.min(plot.right - pillW / 2f, (x0 + x1) / 2f));
             badgeRect.set(cx - pillW / 2f, plot.top + dp(4), cx + pillW / 2f, plot.top + dp(4) + pillH);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(UiTheme.ACCENT);
+            paint.setColor(palette.accent);
             canvas.drawRoundRect(badgeRect, dp(10), dp(10), paint);
-            paint.setColor(Color.WHITE);
+            paint.setColor(palette.accentOnFilled);
             paint.setTextAlign(Paint.Align.CENTER);
             canvas.drawText(highlightBadge, cx, badgeRect.bottom - dp(5), paint);
+            paint.setTypeface(Typeface.DEFAULT);
         }
     }
 
     private void drawAreaFill(Canvas canvas, int seriesIdx) {
         if (areaPaths[seriesIdx].isEmpty()) return;
+        int topColor = seriesIdx == 0 ? palette.tealFillTop : palette.plumFillTop;
+        int botColor = palette.surface & 0x00FFFFFF;
         paint.setStyle(Paint.Style.FILL);
         paint.setShader(new LinearGradient(
                 0, plot.top, 0, plot.bottom,
-                FILL_TOP_COLORS[seriesIdx], 0x00FFFFFF, Shader.TileMode.CLAMP));
+                topColor, botColor, Shader.TileMode.CLAMP));
         canvas.drawPath(areaPaths[seriesIdx], paint);
         paint.setShader(null);
     }
 
     private void drawSeries(Canvas canvas, int seriesIdx, boolean active) {
-        int color = LINE_COLORS[seriesIdx];
+        int color = seriesColor(seriesIdx);
         paint.setColor(color);
+        paint.setAlpha(active || comparing ? 255 : 165);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(dp(active ? 3.5f : 2.3f));
         paint.setStrokeJoin(Paint.Join.ROUND);
@@ -417,6 +527,7 @@ final class ChartView extends View {
         paint.setPathEffect(seriesIdx == 0 ? null : seriesDash);
         canvas.drawPath(linePaths[seriesIdx], paint);
         paint.setPathEffect(null);
+        paint.setAlpha(255);
 
         for (int p = 0; p < chart.pointCount(); p++) {
             double h = chart.heightRatio(seriesIdx, p);
@@ -425,7 +536,6 @@ final class ChartView extends View {
             float y = yAtRatio(h);
             ChartContract.Reading r = chart.sample(seriesIdx, p).reading;
 
-            // Error bars for estimated readings with known bounds and domain
             if (r.quality == ChartContract.Reading.Quality.ESTIMATED
                     && r.bounds != null && chart.yAxis.domain != null) {
                 double span = chart.yAxis.domain.max - chart.yAxis.domain.min;
@@ -433,16 +543,17 @@ final class ChartView extends View {
                 float yBot = yAtRatio(ChartContract.clamp01((r.bounds.min - chart.yAxis.domain.min) / span));
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(dp(1.4f));
-                paint.setColor(Color.argb(active ? 160 : 100, Color.red(color), Color.green(color), Color.blue(color)));
+                paint.setColor(Color.argb(active ? 185 : 110,
+                        Color.red(color), Color.green(color), Color.blue(color)));
                 canvas.drawLine(x, yTop, x, yBot, paint);
                 canvas.drawLine(x - dp(3.5f), yTop, x + dp(3.5f), yTop, paint);
                 canvas.drawLine(x - dp(3.5f), yBot, x + dp(3.5f), yBot, paint);
             }
 
-            float radius = dp(active ? 4.2f : 3.4f);
+            float radius = dp(active ? 4.3f : 3.4f);
             if (r.quality == ChartContract.Reading.Quality.MISSING) {
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Color.WHITE);
+                paint.setColor(palette.surface);
                 canvas.drawCircle(x, y, radius, paint);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(dp(2));
@@ -451,12 +562,14 @@ final class ChartView extends View {
             } else {
                 paint.setStyle(Paint.Style.FILL);
                 paint.setColor(color);
+                paint.setAlpha(active || comparing ? 255 : 175);
                 if (seriesIdx == 0) {
                     canvas.drawCircle(x, y, radius, paint);
                 } else {
                     canvas.drawRoundRect(x - radius, y - radius, x + radius, y + radius,
                             dp(1.5f), dp(1.5f), paint);
                 }
+                paint.setAlpha(255);
             }
         }
     }
@@ -469,18 +582,20 @@ final class ChartView extends View {
             if (Double.isNaN(ratio)) continue;
             float y = yAtRatio(ratio);
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(dp(1.2f));
-            paint.setColor(m.type == ChartContract.FeatureMarker.Type.INTERSECTION
-                    ? 0x88B34414 : 0x55006B5F);
+            paint.setStrokeWidth(dp(1.3f));
+            int c = m.type == ChartContract.FeatureMarker.Type.INTERSECTION
+                    ? palette.accent : seriesColor(activeSeries);
+            paint.setColor(Color.argb(120, Color.red(c), Color.green(c), Color.blue(c)));
             canvas.drawCircle(x, y, dp(8.5f), paint);
         }
     }
 
-    private void drawCursorAndCompareOverlay(Canvas canvas) {
+    private void drawCursorAndOverlay(Canvas canvas) {
         float x = xAtPosition(cursor);
+        int guideColor = comparing ? palette.accent : seriesColor(activeSeries);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(dp(1.6f));
-        paint.setColor(UiTheme.ACCENT);
+        paint.setStrokeWidth(dp(1.4f));
+        paint.setColor(Color.argb(150, Color.red(guideColor), Color.green(guideColor), Color.blue(guideColor)));
         canvas.drawLine(x, plot.top, x, plot.bottom, paint);
 
         if (comparing && chart.seriesCount() == 2) {
@@ -493,38 +608,21 @@ final class ChartView extends View {
                 float y1 = yAtRatio(h1);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(dp(2.4f));
-                paint.setColor(UiTheme.ACCENT);
+                paint.setColor(palette.accent);
                 paint.setPathEffect(subtleDash);
                 canvas.drawLine(cx, y0, cx, y1, paint);
                 paint.setPathEffect(null);
 
-                drawCursorDot(canvas, cx, y0, LINE_COLORS[0]);
-                drawCursorDot(canvas, cx, y1, LINE_COLORS[1]);
+                drawCursorDot(canvas, cx, y0, seriesColor(0));
+                drawCursorDot(canvas, cx, y1, seriesColor(1));
 
                 ChartContract.Reading r0 = chart.sample(0, idx).reading;
                 ChartContract.Reading r1 = chart.sample(1, idx).reading;
                 if (r0.hasNumericValue() && r1.hasNumericValue()) {
                     ChartContract.Reading diff = ChartEngine.computeDifference(r0, r1);
                     String label = "Δ " + ChartEngine.formatReading(diff, chart.unitOrEmpty());
-                    paint.setTextSize(dp(11.5f));
-                    paint.setTypeface(Typeface.DEFAULT_BOLD);
-                    float w = paint.measureText(label) + dp(14);
-                    float h = dp(22);
-                    float midY = Math.max(plot.top + h / 2f + dp(4),
-                            Math.min(plot.bottom - h / 2f - dp(4), (y0 + y1) / 2f));
-                    float pillLeft = cx + dp(10);
-                    if (pillLeft + w > plot.right) {
-                        pillLeft = cx - dp(10) - w;
-                    }
-                    pillLeft = Math.max(plot.left + dp(4), pillLeft);
-                    badgeRect.set(pillLeft, midY - h / 2f, pillLeft + w, midY + h / 2f);
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(UiTheme.ACCENT);
-                    canvas.drawRoundRect(badgeRect, dp(11), dp(11), paint);
-                    paint.setColor(Color.WHITE);
-                    paint.setTextAlign(Paint.Align.CENTER);
-                    canvas.drawText(label, badgeRect.centerX(), badgeRect.bottom - dp(6), paint);
-                    paint.setTypeface(Typeface.DEFAULT);
+                    drawFloatingPill(canvas, label, cx + dp(12), (y0 + y1) / 2f,
+                            cx, true, palette.accent, palette.accentOnFilled);
                 }
                 return;
             }
@@ -532,30 +630,95 @@ final class ChartView extends View {
 
         double ratio = ChartEngine.interpolatedHeightRatio(chart, activeSeries, cursor);
         if (!Double.isNaN(ratio)) {
-            drawCursorDot(canvas, x, yAtRatio(ratio), UiTheme.ACCENT);
+            float cy = yAtRatio(ratio);
+            int sColor = seriesColor(activeSeries);
+            drawCursorDot(canvas, x, cy, sColor);
+
+            String callout = buildSingleCursorLabel(ratio);
+            if (callout != null) {
+                float targetY = cy - dp(22);
+                if (targetY - dp(12) < plot.top) {
+                    targetY = cy + dp(24);
+                }
+                int pillFg = activeSeries == 0 ? palette.tealOnFilled
+                        : (palette.dark ? 0xFF1E0B29 : Color.WHITE);
+                drawFloatingPill(canvas, callout, x, targetY, x, false, sColor, pillFg);
+            }
         }
+    }
+
+    private String buildSingleCursorLabel(double ratio) {
+        int nearest = (int) Math.round(cursor);
+        String unit = chart.unitOrEmpty();
+        if (Math.abs(cursor - nearest) < 1e-4) {
+            ChartContract.Reading r = chart.sample(activeSeries, nearest).reading;
+            if (r.hasNumericValue()) {
+                return ChartEngine.formatReading(r, unit);
+            }
+            return Math.round(ratio * 100) + "%";
+        }
+        double val = ChartEngine.interpolatedValue(chart, activeSeries, cursor);
+        if (!Double.isNaN(val)) {
+            return "约 " + ChartEngine.formatNumber(val) + unit;
+        }
+        return Math.round(ratio * 100) + "%";
+    }
+
+    private void drawFloatingPill(
+            Canvas canvas, String label, float preferredCenterX, float centerY,
+            float anchorX, boolean sideAnchor, int bgColor, int fgColor) {
+        paint.setTextSize(dp(11.5f));
+        paint.setTypeface(Typeface.DEFAULT_BOLD);
+        float w = paint.measureText(label) + dp(14);
+        float h = dp(22);
+
+        float left;
+        if (sideAnchor) {
+            left = anchorX + dp(10);
+            if (left + w > plot.right) {
+                left = anchorX - dp(10) - w;
+            }
+        } else {
+            left = preferredCenterX - w / 2f;
+        }
+        left = Math.max(plot.left + dp(2), Math.min(plot.right - w - dp(2), left));
+        float clampedCenterY = Math.max(plot.top + h / 2f + dp(2),
+                Math.min(plot.bottom - h / 2f - dp(2), centerY));
+
+        badgeRect.set(left, clampedCenterY - h / 2f, left + w, clampedCenterY + h / 2f);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(bgColor);
+        canvas.drawRoundRect(badgeRect, dp(11), dp(11), paint);
+        paint.setColor(fgColor);
+        paint.setTextAlign(Paint.Align.CENTER);
+        canvas.drawText(label, badgeRect.centerX(), badgeRect.bottom - dp(6), paint);
+        paint.setTypeface(Typeface.DEFAULT);
     }
 
     private void drawCursorDot(Canvas canvas, float x, float y, int innerColor) {
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Color.argb(42, Color.red(innerColor), Color.green(innerColor), Color.blue(innerColor)));
+        paint.setColor(Color.argb(46, Color.red(innerColor), Color.green(innerColor), Color.blue(innerColor)));
         canvas.drawCircle(x, y, dp(13.5f), paint);
-        paint.setColor(Color.WHITE);
+        paint.setColor(palette.surface);
         canvas.drawCircle(x, y, dp(8.5f), paint);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(dp(1.2f));
-        paint.setColor(UiTheme.BORDER);
+        paint.setStrokeWidth(dp(1.3f));
+        paint.setColor(palette.border);
         canvas.drawCircle(x, y, dp(8.5f), paint);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(innerColor);
         canvas.drawCircle(x, y, dp(5.2f), paint);
     }
 
+    private int seriesColor(int seriesIdx) {
+        return seriesIdx == 0 ? palette.teal : palette.plum;
+    }
+
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                if (event.getY() < plot.top - dp(16) || event.getY() > plot.bottom + dp(24)) {
+                if (event.getY() < plot.top - dp(18) || event.getY() > plot.bottom + dp(26)) {
                     return false;
                 }
                 stopPlayback(true);
@@ -596,12 +759,13 @@ final class ChartView extends View {
         if (Math.abs(x - xAtPointIndex((int) nearest)) <= dp(4f)) {
             position = nearest;
         }
+        double ratio = ChartEngine.interpolatedHeightRatio(chart, activeSeries, position);
+        double hz = ChartEngine.frequencyForHeightRatio(ratio);
+        livePitchHz = hz;
         setCursor(position, false);
         checkFeatureCross(position);
-        double ratio = ChartEngine.interpolatedHeightRatio(chart, activeSeries, cursor);
-        double hz = ChartEngine.frequencyForHeightRatio(ratio);
         if (!Double.isNaN(hz)) {
-            if (start) tone.startTone(hz);
+            if (start) tone.startTone(hz, activeSeries);
             else tone.retune(hz);
         } else {
             tone.stopTone();

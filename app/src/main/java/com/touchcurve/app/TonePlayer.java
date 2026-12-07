@@ -5,9 +5,10 @@ import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.os.Process;
+import android.os.SystemClock;
 import android.util.Log;
 
-/** Owns one streaming track on one worker. UI motion only changes a target frequency. */
+/** Owns one streaming track on one worker. Supports continuous touch/playback tone and brief step blips. */
 final class TonePlayer implements AutoCloseable {
     private final Object signal = new Object();
     private final Runnable onError;
@@ -16,13 +17,33 @@ final class TonePlayer implements AutoCloseable {
     private boolean closed;
     private long generation;
     private double targetHz;
+    private int targetTimbre;
+    private long autoStopUptimeMs;
 
-    TonePlayer(Runnable onError) { this.onError = onError; }
+    TonePlayer(Runnable onError) {
+        this.onError = onError;
+    }
 
     void startTone(double hz) {
+        startTone(hz, 0);
+    }
+
+    void startTone(double hz, int timbre) {
+        startInternal(hz, timbre, 0L);
+    }
+
+    /** Plays a subtle 105ms pitch cue when stepping discretely across data points. */
+    void playStepBlip(double hz, int timbre) {
+        if (Double.isNaN(hz) || hz <= 0) return;
+        startInternal(hz, timbre, SystemClock.uptimeMillis() + 105L);
+    }
+
+    private void startInternal(double hz, int timbre, long stopAtMs) {
         synchronized (signal) {
             if (closed) return;
             targetHz = hz;
+            targetTimbre = timbre;
+            autoStopUptimeMs = stopAtMs;
             active = true;
             generation++;
             if (worker == null) {
@@ -42,15 +63,18 @@ final class TonePlayer implements AutoCloseable {
     void stopTone() {
         synchronized (signal) {
             active = false;
+            autoStopUptimeMs = 0L;
             generation++;
             signal.notifyAll();
         }
     }
 
-    @Override public void close() {
+    @Override
+    public void close() {
         synchronized (signal) {
             closed = true;
             active = false;
+            autoStopUptimeMs = 0L;
             signal.notifyAll();
         }
     }
@@ -86,9 +110,14 @@ final class TonePlayer implements AutoCloseable {
 
             while (true) {
                 double hz;
+                int timbre;
                 long currentGeneration;
                 synchronized (signal) {
                     if (closed) break;
+                    if (active && autoStopUptimeMs > 0 && SystemClock.uptimeMillis() >= autoStopUptimeMs) {
+                        active = false;
+                        autoStopUptimeMs = 0L;
+                    }
                     if (!active) {
                         if (playing) {
                             track.pause();
@@ -99,10 +128,15 @@ final class TonePlayer implements AutoCloseable {
                         continue;
                     }
                     hz = targetHz;
+                    timbre = targetTimbre;
                     currentGeneration = generation;
                 }
                 if (!playing || playingGeneration != currentGeneration) {
-                    if (playing) { track.pause(); track.flush(); }
+                    if (playing) {
+                        track.pause();
+                        track.flush();
+                    }
+                    oscillator.setTimbre(timbre);
                     oscillator.reset(hz);
                     offset = pcm.length;
                     track.play();
@@ -110,10 +144,10 @@ final class TonePlayer implements AutoCloseable {
                     playingGeneration = currentGeneration;
                 }
                 if (offset == pcm.length) {
+                    oscillator.setTimbre(timbre);
                     oscillator.render(pcm, hz);
                     offset = 0;
                 }
-                // Short, non-blocking writes keep stop/cancel responsive even with a full queue.
                 synchronized (signal) {
                     if (!active || closed || generation != currentGeneration) continue;
                     int written = track.write(pcm, offset, pcm.length - offset,
@@ -134,11 +168,17 @@ final class TonePlayer implements AutoCloseable {
         } finally {
             if (track != null) {
                 if (playing) {
-                    try { track.pause(); track.flush(); } catch (IllegalStateException ignored) {}
+                    try {
+                        track.pause();
+                        track.flush();
+                    } catch (IllegalStateException ignored) {
+                    }
                 }
                 track.release();
             }
-            synchronized (signal) { worker = null; }
+            synchronized (signal) {
+                worker = null;
+            }
         }
     }
 }
