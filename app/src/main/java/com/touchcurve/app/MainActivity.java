@@ -228,8 +228,7 @@ public final class MainActivity extends Activity {
             });
         }
 
-        setContentView(rootShell);
-        UiTheme.applyWindowChrome(this, p);
+        UiTheme.setThemedContentView(this, rootShell, p);
         if (Build.VERSION.SDK_INT >= 35) rootShell.requestApplyInsets();
     }
 

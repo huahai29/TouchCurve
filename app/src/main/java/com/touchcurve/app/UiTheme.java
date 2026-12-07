@@ -205,21 +205,25 @@ final class UiTheme {
         return Math.round(value * ctx.getResources().getDisplayMetrics().density);
     }
 
+    static void setThemedContentView(Activity activity, View content, Palette p) {
+        activity.setContentView(content);
+        applyWindowChrome(activity.getWindow(), p);
+    }
+
     @SuppressWarnings("deprecation")
-    static void applyWindowChrome(Activity activity, Palette p) {
-        Window window = activity.getWindow();
-        if (window == null) return;
+    private static void applyWindowChrome(Window window, Palette p) {
+        View decor = window.peekDecorView();
+        if (decor == null) return;
         window.setStatusBarColor(p.bgCanvas);
         window.setNavigationBarColor(p.surface);
-        View decor = window.getDecorView();
         if (Build.VERSION.SDK_INT >= 30) {
-            WindowInsetsController controller = decor != null ? decor.getWindowInsetsController() : null;
+            WindowInsetsController controller = decor.getWindowInsetsController();
             if (controller != null) {
                 int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                         | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
                 controller.setSystemBarsAppearance(p.dark ? 0 : mask, mask);
             }
-        } else if (decor != null) {
+        } else {
             int flags = decor.getSystemUiVisibility();
             if (p.dark) {
                 flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
