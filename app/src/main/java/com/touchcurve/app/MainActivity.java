@@ -19,7 +19,6 @@ import android.speech.tts.Voice;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewOutlineProvider;
 import android.view.WindowInsets;
 import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -58,7 +57,7 @@ public final class MainActivity extends Activity {
     private static final float[] SPEED_VALUES = {1.0f, 1.5f, 0.75f};
     private static final String[] SPEED_LABELS = {"1.0×", "1.5×", "0.75×"};
 
-    /** Retains Q&A turns per chartId across theme toggles and screen rotations. */
+    /** Retains Q&A turns per chartId across theme switches and screen rotations. */
     private static final Map<String, List<ChatTurn>> CHAT_HISTORY = new HashMap<>();
 
     private static final class ChatTurn {
@@ -109,10 +108,10 @@ public final class MainActivity extends Activity {
     private final TextView[] navLabels = new TextView[3];
 
     // Explore page views
+    private TextView headerSubtitleView;
     private TextView chartTitleView;
-    private TextView chartQualityPill;
     private ImageButton cloudBadgeBtn;
-    private View readoutAccentStripe;
+    private ImageView readoutSwatchView;
     private TextView readoutEyebrow;
     private LinearLayout readoutTagsRow;
     private TextView heroValueView;
@@ -124,17 +123,17 @@ public final class MainActivity extends Activity {
     private UiTheme.IconPillButton clearHighlightBtn;
     private UiTheme.IconPillButton backToQaBtn;
     private LinearLayout segmentedTrack;
-    private final Button[] segmentButtons = new Button[3];
+    private final LinearLayout[] segmentItems = new LinearLayout[3];
+    private final ImageView[] segmentSwatches = new ImageView[3];
+    private final TextView[] segmentLabels = new TextView[3];
+    private Button speedBtn;
     private ImageButton prevBtn;
     private UiTheme.IconPillButton playBtn;
     private ImageButton nextBtn;
-    private Button speedBtn;
     private ImageButton speakBtn;
-    private TextView quickAskBannerText;
-    private String featuredQuestion = "";
 
     // Q&A page views
-    private TextView qaChartPill;
+    private TextView qaChartSubtitle;
     private Button clearChatBtn;
     private ScrollView qaScroll;
     private LinearLayout qaEmptyState;
@@ -236,7 +235,7 @@ public final class MainActivity extends Activity {
     }
 
     // =========================================================================
-    // TAB 0: EXPLORE (Flagship Touch-Audio Chart Instrument)
+    // TAB 0: EXPLORE (Editorial Header + Unified Studio Card + Tactile Console)
     // =========================================================================
 
     private View buildExplorePage() {
@@ -246,10 +245,10 @@ public final class MainActivity extends Activity {
 
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(dp(16), dp(10), dp(16), dp(16));
+        container.setPadding(dp(18), dp(14), dp(18), dp(18));
         scroll.addView(container);
 
-        // Top App Bar with tappable Quick Chart Picker + Theme / Summary / Cloud icons
+        // 1. Minimalist Editorial Header
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -263,10 +262,15 @@ public final class MainActivity extends Activity {
         titleSelector.setContentDescription(getString(R.string.cd_chart_picker));
         titleSelector.setOnClickListener(v -> showQuickChartPicker());
 
+        headerSubtitleView = makeText("", 12f, p.inkMuted);
+        headerSubtitleView.setTypeface(Typeface.DEFAULT_BOLD);
+        titleSelector.addView(headerSubtitleView);
+
         LinearLayout titleLine = new LinearLayout(this);
         titleLine.setOrientation(LinearLayout.HORIZONTAL);
         titleLine.setGravity(Gravity.CENTER_VERTICAL);
-        chartTitleView = makeHeading("", 18);
+        chartTitleView = makeHeading("", 20);
+        chartTitleView.setLetterSpacing(-0.01f);
         chartTitleView.setSingleLine(true);
         chartTitleView.setEllipsize(TextUtils.TruncateAt.END);
         titleLine.addView(chartTitleView, new LinearLayout.LayoutParams(-2, -2));
@@ -275,98 +279,83 @@ public final class MainActivity extends Activity {
         chev.setImageResource(R.drawable.ic_chevron_down);
         chev.setImageTintList(ColorStateList.valueOf(p.inkSecondary));
         LinearLayout.LayoutParams chLp = new LinearLayout.LayoutParams(dp(18), dp(18));
-        chLp.leftMargin = dp(2);
+        chLp.leftMargin = dp(3);
         titleLine.addView(chev, chLp);
-        titleSelector.addView(titleLine);
-
-        LinearLayout metaLine = new LinearLayout(this);
-        metaLine.setOrientation(LinearLayout.HORIZONTAL);
-        metaLine.setGravity(Gravity.CENTER_VERTICAL);
-        chartQualityPill = makePillText("", p.okBg, p.okFg, 0);
-        metaLine.addView(chartQualityPill);
-        addWithMargin(titleSelector, metaLine, 4);
+        addWithMargin(titleSelector, titleLine, 2);
 
         topBar.addView(titleSelector, new LinearLayout.LayoutParams(0, -2, 1f));
 
         ImageButton themeBtn = makeCircleIconButton(
-                R.drawable.ic_contrast,
-                p.dark ? p.tealSoft : p.surface,
-                p.dark ? p.teal : p.inkPrimary,
-                42, getString(R.string.cd_theme_toggle));
-        if (!p.dark) themeBtn.setElevation(dp(2));
+                R.drawable.ic_contrast, p.surfaceAlt, p.inkPrimary, 40,
+                getString(R.string.cd_theme_toggle));
         themeBtn.setOnClickListener(v -> toggleTheme());
-        LinearLayout.LayoutParams thLp = new LinearLayout.LayoutParams(dp(42), dp(42));
+        LinearLayout.LayoutParams thLp = new LinearLayout.LayoutParams(dp(40), dp(40));
         thLp.leftMargin = dp(6);
         topBar.addView(themeBtn, thLp);
 
         ImageButton summaryShortcutBtn = makeCircleIconButton(
-                R.drawable.ic_sparkle, p.tealSoft, p.teal, 42,
+                R.drawable.ic_sparkle, p.surfaceAlt, p.inkPrimary, 40,
                 getString(R.string.cd_summary));
         summaryShortcutBtn.setOnClickListener(v -> {
             switchTab(TAB_QA, true);
             requestSummary();
         });
-        LinearLayout.LayoutParams sumLp = new LinearLayout.LayoutParams(dp(42), dp(42));
+        LinearLayout.LayoutParams sumLp = new LinearLayout.LayoutParams(dp(40), dp(40));
         sumLp.leftMargin = dp(6);
         topBar.addView(summaryShortcutBtn, sumLp);
 
         cloudBadgeBtn = makeCircleIconButton(
-                R.drawable.ic_settings, p.surface, p.inkPrimary, 42,
+                R.drawable.ic_settings, p.surfaceAlt, p.inkPrimary, 40,
                 getString(R.string.cd_settings));
-        if (!p.dark) cloudBadgeBtn.setElevation(dp(2));
         cloudBadgeBtn.setOnClickListener(v -> showCloudConfigDialog());
-        LinearLayout.LayoutParams cfgLp = new LinearLayout.LayoutParams(dp(42), dp(42));
+        LinearLayout.LayoutParams cfgLp = new LinearLayout.LayoutParams(dp(40), dp(40));
         cfgLp.leftMargin = dp(6);
         topBar.addView(cloudBadgeBtn, cfgLp);
 
         container.addView(topBar);
 
-        // Hero Readout Card with left semantic accent stripe
-        LinearLayout readoutCard = makeElevatedCard(20, 2, 14, 13);
-        readoutCard.setOrientation(LinearLayout.HORIZONTAL);
-        readoutCard.setGravity(Gravity.CENTER_VERTICAL);
+        // 2. Unified Hero Chart Studio Card (Readout + Seamless Chart + Segmented Switcher)
+        LinearLayout studioCard = makeStudioCard(26, 2.5f, 18, 18);
 
-        readoutAccentStripe = new View(this);
-        readoutAccentStripe.setBackground(UiTheme.surface(this, p.teal, 4));
-        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(dp(4), -1);
-        stLp.rightMargin = dp(12);
-        readoutCard.addView(readoutAccentStripe, stLp);
-
-        LinearLayout readoutCol = new LinearLayout(this);
-        readoutCol.setOrientation(LinearLayout.VERTICAL);
-
+        // Top Eyebrow & Quiet Status Tags
         LinearLayout eyebrowRow = new LinearLayout(this);
         eyebrowRow.setOrientation(LinearLayout.HORIZONTAL);
         eyebrowRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        readoutEyebrow = makeText("", 13, p.inkSecondary);
+        readoutSwatchView = new ImageView(this);
+        LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(dp(8), dp(8));
+        swLp.rightMargin = dp(7);
+        eyebrowRow.addView(readoutSwatchView, swLp);
+
+        readoutEyebrow = makeText("", 13f, p.inkSecondary);
         readoutEyebrow.setTypeface(Typeface.DEFAULT_BOLD);
         eyebrowRow.addView(readoutEyebrow, new LinearLayout.LayoutParams(0, -2, 1f));
 
         readoutTagsRow = new LinearLayout(this);
         readoutTagsRow.setOrientation(LinearLayout.HORIZONTAL);
         eyebrowRow.addView(readoutTagsRow);
-        readoutCol.addView(eyebrowRow);
+        studioCard.addView(eyebrowRow);
 
-        heroValueView = makeText("", 29, p.teal);
+        // Editorial Hero Number (Deep Ink, large & clean)
+        heroValueView = makeText("", 34f, p.inkPrimary);
         heroValueView.setTypeface(Typeface.DEFAULT_BOLD);
-        addWithMargin(readoutCol, heroValueView, 3);
+        heroValueView.setLetterSpacing(-0.02f);
+        addWithMargin(studioCard, heroValueView, 4);
 
-        readoutDetailView = makeText("", 14, p.inkSecondary);
+        // Full Spoken / Detail Caption (TalkBack Focus & Polite Live Region)
+        readoutDetailView = makeText("", 13.5f, p.inkSecondary);
         readoutDetailView.setLineSpacing(0f, 1.25f);
         readoutDetailView.setFocusable(true);
-        addWithMargin(readoutCol, readoutDetailView, 2);
+        addWithMargin(studioCard, readoutDetailView, 2);
 
-        readoutCard.addView(readoutCol, new LinearLayout.LayoutParams(0, -2, 1f));
-        addWithMargin(container, readoutCard, 10);
+        // Subtle hairline separating readout header from chart stage
+        View innerHairline = new View(this);
+        innerHairline.setBackgroundColor(p.divider);
+        LinearLayout.LayoutParams hlLp = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1)));
+        hlLp.topMargin = dp(12);
+        studioCard.addView(innerHairline, hlLp);
 
-        // Elevated Chart Stage
-        FrameLayout chartStage = new FrameLayout(this);
-        chartStage.setBackground(UiTheme.surface(this, p.surface, 20));
-        if (!p.dark) chartStage.setElevation(dp(3));
-        chartStage.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
-        chartStage.setClipToOutline(true);
-
+        // Seamless Embedded ChartView
         chartView = new ChartView(this, charts.get(0), p, tone, new ChartView.Listener() {
             @Override
             public void onCursorChanged(boolean discrete) {
@@ -393,27 +382,28 @@ public final class MainActivity extends Activity {
                 if (speechReady) speech.stop();
             }
         });
-        chartStage.addView(chartView, new FrameLayout.LayoutParams(-1, dp(256)));
-        addWithMargin(container, chartStage, 12);
+        LinearLayout.LayoutParams chartLp = new LinearLayout.LayoutParams(-1, dp(248));
+        chartLp.topMargin = dp(6);
+        studioCard.addView(chartView, chartLp);
 
-        // Contextual strip (Feature / Replay Range / Clear / Return to Q&A)
+        // Contextual Range / Return-to-Q&A Action Strip (inside card when active)
         contextStrip = new LinearLayout(this);
         contextStrip.setOrientation(LinearLayout.HORIZONTAL);
         contextStrip.setGravity(Gravity.CENTER_VERTICAL);
         contextStrip.setVisibility(View.GONE);
 
-        featurePill = makePillText("", p.accentSoft, p.accent, 0);
+        featurePill = makePillText("", p.surfaceAlt, p.inkSecondary, 0);
         contextStrip.addView(featurePill);
 
         contextStrip.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
         replayRangeBtn = makeCompactIconPill(
-                R.drawable.ic_replay, getString(R.string.replay_range), p.tealSoft, p.teal, 0);
+                R.drawable.ic_replay, getString(R.string.replay_range), p.series1Soft, p.series1, 0);
         replayRangeBtn.setOnClickListener(v -> replayHighlightedRange());
         contextStrip.addView(replayRangeBtn);
 
         clearHighlightBtn = makeCompactIconPill(
-                0, getString(R.string.clear_highlight), p.surface, p.inkSecondary, p.border);
+                0, getString(R.string.clear_highlight), p.surfaceAlt, p.inkSecondary, 0);
         clearHighlightBtn.setOnClickListener(v -> {
             chartView.clearHighlightRange();
             updateContextStrip();
@@ -423,42 +413,80 @@ public final class MainActivity extends Activity {
         contextStrip.addView(clearHighlightBtn, clrLp);
 
         backToQaBtn = makeCompactIconPill(
-                R.drawable.ic_qa, getString(R.string.return_to_qa), p.accentSoft, p.accent, 0);
+                R.drawable.ic_qa, getString(R.string.return_to_qa), p.surfaceAlt, p.inkPrimary, 0);
         backToQaBtn.setOnClickListener(v -> switchTab(TAB_QA, true));
         LinearLayout.LayoutParams bqLp = new LinearLayout.LayoutParams(-2, -2);
         bqLp.leftMargin = dp(6);
         contextStrip.addView(backToQaBtn, bqLp);
 
-        addWithMargin(container, contextStrip, 8);
+        addWithMargin(studioCard, contextStrip, 8);
 
-        // Native Segmented Control (Series 1 | Series 2 | Dual Compare)
+        // Integrated Low-Profile Segmented Switcher (with geometric swatches, zero ASCII dots)
         segmentedTrack = new LinearLayout(this);
         segmentedTrack.setOrientation(LinearLayout.HORIZONTAL);
         segmentedTrack.setBackground(UiTheme.segmentedTrack(this, p));
-        segmentedTrack.setPadding(dp(4), dp(4), dp(4), dp(4));
+        segmentedTrack.setPadding(dp(3.5f), dp(3.5f), dp(3.5f), dp(3.5f));
+
         for (int i = 0; i < 3; i++) {
             final int segIdx = i;
-            Button seg = new Button(this);
-            seg.setAllCaps(false);
-            seg.setTextSize(13.5f);
-            seg.setMinimumHeight(dp(40));
-            seg.setMinimumWidth(0);
-            seg.setStateListAnimator(null);
-            seg.setPadding(dp(6), dp(6), dp(6), dp(6));
-            seg.setSingleLine(true);
-            seg.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout seg = new LinearLayout(this) {
+                @Override
+                public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+                    super.onInitializeAccessibilityNodeInfo(info);
+                    info.setClassName("android.widget.Button");
+                }
+            };
+            seg.setOrientation(LinearLayout.HORIZONTAL);
+            seg.setGravity(Gravity.CENTER);
+            seg.setMinimumHeight(dp(38));
+            seg.setPadding(dp(8), dp(6), dp(8), dp(6));
+            seg.setClickable(true);
+            seg.setFocusable(true);
             seg.setOnClickListener(v -> onSegmentClicked(segIdx));
-            segmentButtons[i] = seg;
+
+            ImageView swatch = new ImageView(this);
+            swatch.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams sIconLp = new LinearLayout.LayoutParams(dp(8), dp(8));
+            sIconLp.rightMargin = dp(6);
+            seg.addView(swatch, sIconLp);
+            if (i == 2) swatch.setVisibility(View.GONE);
+
+            TextView lbl = new TextView(this);
+            lbl.setTextSize(13f);
+            lbl.setSingleLine(true);
+            lbl.setEllipsize(TextUtils.TruncateAt.END);
+            lbl.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            seg.addView(lbl);
+
+            segmentItems[i] = seg;
+            segmentSwatches[i] = swatch;
+            segmentLabels[i] = lbl;
+
             LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(0, -2, 1f);
-            if (i > 0) sLp.leftMargin = dp(4);
+            if (i > 0) sLp.leftMargin = dp(3);
             segmentedTrack.addView(seg, sLp);
         }
-        addWithMargin(container, segmentedTrack, 12);
+        addWithMargin(studioCard, segmentedTrack, 12);
 
-        // Media-Player Transport Dock (Prev | Centered Hero Play | Next | Speed | Speak)
-        LinearLayout transportDock = makeElevatedCard(24, 2, 10, 9);
-        transportDock.setOrientation(LinearLayout.HORIZONTAL);
-        transportDock.setGravity(Gravity.CENTER_VERTICAL);
+        addWithMargin(container, studioCard, 14);
+
+        // 3. Sculpted Hardware-Inspired Tactile Audio Console
+        LinearLayout console = makeStudioCard(28, 2f, 12, 10);
+        console.setOrientation(LinearLayout.HORIZONTAL);
+        console.setGravity(Gravity.CENTER_VERTICAL);
+
+        speedBtn = new Button(this);
+        speedBtn.setAllCaps(false);
+        speedBtn.setTextSize(12.5f);
+        speedBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        speedBtn.setTextColor(p.inkSecondary);
+        speedBtn.setMinimumWidth(dp(48));
+        speedBtn.setMinimumHeight(dp(44));
+        speedBtn.setPadding(dp(10), 0, dp(10), 0);
+        speedBtn.setStateListAnimator(null);
+        speedBtn.setBackground(UiTheme.filledButton(this, p, p.surfaceAlt, 0, 22));
+        speedBtn.setOnClickListener(v -> cyclePlaybackSpeed());
+        console.addView(speedBtn, new LinearLayout.LayoutParams(-2, dp(44)));
 
         prevBtn = makeCircleIconButton(
                 R.drawable.ic_prev, p.surfaceAlt, p.inkPrimary, 44,
@@ -467,20 +495,22 @@ public final class MainActivity extends Activity {
             chartView.stopPlayback();
             chartView.step(-1);
         });
-        transportDock.addView(prevBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        LinearLayout.LayoutParams pvLp = new LinearLayout.LayoutParams(dp(44), dp(44));
+        pvLp.leftMargin = dp(8);
+        console.addView(prevBtn, pvLp);
 
         playBtn = new UiTheme.IconPillButton(this);
-        playBtn.setMinimumHeight(dp(46));
-        playBtn.setPadding(dp(12), dp(8), dp(12), dp(8));
+        playBtn.setMinimumHeight(dp(48));
+        playBtn.setPadding(dp(16), dp(8), dp(16), dp(8));
         playBtn.configure(
                 R.drawable.ic_play, getString(R.string.play_full), 15f,
-                p.tealOnFilled, 18, UiTheme.filledButton(this, p, p.teal, 0, 23));
+                p.ctaFg, 18, UiTheme.filledButton(this, p, p.ctaBg, 0, 24));
         playBtn.setContentDescription(getString(R.string.cd_play));
         playBtn.setOnClickListener(v -> togglePlayFull());
-        LinearLayout.LayoutParams playLp = new LinearLayout.LayoutParams(0, dp(46), 1f);
+        LinearLayout.LayoutParams playLp = new LinearLayout.LayoutParams(0, dp(48), 1f);
         playLp.leftMargin = dp(8);
         playLp.rightMargin = dp(8);
-        transportDock.addView(playBtn, playLp);
+        console.addView(playBtn, playLp);
 
         nextBtn = makeCircleIconButton(
                 R.drawable.ic_next, p.surfaceAlt, p.inkPrimary, 44,
@@ -489,100 +519,47 @@ public final class MainActivity extends Activity {
             chartView.stopPlayback();
             chartView.step(1);
         });
-        transportDock.addView(nextBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
-
-        speedBtn = new Button(this);
-        speedBtn.setAllCaps(false);
-        speedBtn.setTextSize(12.5f);
-        speedBtn.setTypeface(Typeface.DEFAULT_BOLD);
-        speedBtn.setTextColor(p.inkPrimary);
-        speedBtn.setMinimumWidth(0);
-        speedBtn.setMinimumHeight(dp(44));
-        speedBtn.setPadding(dp(8), 0, dp(8), 0);
-        speedBtn.setStateListAnimator(null);
-        speedBtn.setBackground(UiTheme.filledButton(this, p, p.surfaceAlt, p.dark ? p.border : 0, 22));
-        speedBtn.setOnClickListener(v -> cyclePlaybackSpeed());
-        LinearLayout.LayoutParams spdLp = new LinearLayout.LayoutParams(-2, dp(44));
-        spdLp.leftMargin = dp(6);
-        transportDock.addView(speedBtn, spdLp);
+        console.addView(nextBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
 
         speakBtn = makeCircleIconButton(
-                R.drawable.ic_volume, p.tealSoft, p.teal, 44,
+                R.drawable.ic_volume, p.series1Soft, p.series1, 44,
                 getString(R.string.cd_speak));
         speakBtn.setOnClickListener(v -> {
             updateReadout(true);
             chartView.playDiscreteStepCue((int) Math.round(chartView.cursor()));
         });
         LinearLayout.LayoutParams spkLp = new LinearLayout.LayoutParams(dp(44), dp(44));
-        spkLp.leftMargin = dp(6);
-        transportDock.addView(speakBtn, spkLp);
+        spkLp.leftMargin = dp(8);
+        console.addView(speakBtn, spkLp);
 
-        addWithMargin(container, transportDock, 12);
-
-        // Quick-Ask Teaser Pill
-        LinearLayout quickAskBanner = new LinearLayout(this);
-        quickAskBanner.setOrientation(LinearLayout.HORIZONTAL);
-        quickAskBanner.setGravity(Gravity.CENTER_VERTICAL);
-        quickAskBanner.setBackground(UiTheme.filledButton(
-                this, p, p.surface, p.dark ? p.border : 0, 16));
-        if (!p.dark) quickAskBanner.setElevation(dp(1));
-        quickAskBanner.setPadding(dp(14), dp(11), dp(14), dp(11));
-        quickAskBanner.setMinimumHeight(dp(48));
-        quickAskBanner.setClickable(true);
-        quickAskBanner.setFocusable(true);
-
-        ImageView qIcon = new ImageView(this);
-        qIcon.setImageResource(R.drawable.ic_qa);
-        qIcon.setImageTintList(ColorStateList.valueOf(p.teal));
-        quickAskBanner.addView(qIcon, new LinearLayout.LayoutParams(dp(19), dp(19)));
-
-        quickAskBannerText = makeText("", 13.5f, p.inkPrimary);
-        quickAskBannerText.setSingleLine(true);
-        quickAskBannerText.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams qtLp = new LinearLayout.LayoutParams(0, -2, 1f);
-        qtLp.leftMargin = dp(10);
-        quickAskBanner.addView(quickAskBannerText, qtLp);
-
-        ImageView arrowIcon = new ImageView(this);
-        arrowIcon.setImageResource(R.drawable.ic_next);
-        arrowIcon.setImageTintList(ColorStateList.valueOf(p.teal));
-        quickAskBanner.addView(arrowIcon, new LinearLayout.LayoutParams(dp(18), dp(18)));
-
-        quickAskBanner.setOnClickListener(v -> {
-            switchTab(TAB_QA, true);
-            if (!featuredQuestion.isEmpty()) {
-                submitQuestion(featuredQuestion);
-            }
-        });
-        addWithMargin(container, quickAskBanner, 10);
+        addWithMargin(container, console, 14);
 
         return scroll;
     }
 
     // =========================================================================
-    // TAB 1: Q&A (Segmented Assistant Cards + Voice Input + Inline Return Chips)
+    // TAB 1: Q&A (Quiet Editorial Conversation + Tonal Return-to-Chart Chips)
     // =========================================================================
 
     private View buildQaPage() {
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
 
-        // Top Bar
+        // Seamless Editorial Header on Warm Canvas
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.setBackgroundColor(p.surface);
-        if (!p.dark) topBar.setElevation(dp(2));
-        topBar.setPadding(dp(16), dp(11), dp(16), dp(11));
+        topBar.setPadding(dp(18), dp(14), dp(18), dp(10));
 
         LinearLayout titleCol = new LinearLayout(this);
         titleCol.setOrientation(LinearLayout.VERTICAL);
-        titleCol.addView(makeHeading(getString(R.string.qa_heading), 20));
-        qaChartPill = makeText("", 12.5f, p.teal);
-        qaChartPill.setTypeface(Typeface.DEFAULT_BOLD);
-        qaChartPill.setSingleLine(true);
-        qaChartPill.setEllipsize(TextUtils.TruncateAt.END);
-        addWithMargin(titleCol, qaChartPill, 2);
+        TextView qaTitle = makeHeading(getString(R.string.qa_heading), 22);
+        qaTitle.setLetterSpacing(-0.01f);
+        titleCol.addView(qaTitle);
+        qaChartSubtitle = makeText("", 12.5f, p.inkMuted);
+        qaChartSubtitle.setSingleLine(true);
+        qaChartSubtitle.setEllipsize(TextUtils.TruncateAt.END);
+        addWithMargin(titleCol, qaChartSubtitle, 2);
         topBar.addView(titleCol, new LinearLayout.LayoutParams(0, -2, 1f));
 
         clearChatBtn = new Button(this);
@@ -592,9 +569,9 @@ public final class MainActivity extends Activity {
         clearChatBtn.setTextColor(p.inkSecondary);
         clearChatBtn.setMinimumWidth(0);
         clearChatBtn.setMinimumHeight(dp(38));
-        clearChatBtn.setPadding(dp(10), dp(4), dp(10), dp(4));
+        clearChatBtn.setPadding(dp(12), dp(4), dp(12), dp(4));
         clearChatBtn.setStateListAnimator(null);
-        clearChatBtn.setBackground(UiTheme.filledButton(this, p, p.surfaceAlt, p.dark ? p.border : 0, 18));
+        clearChatBtn.setBackground(UiTheme.filledButton(this, p, p.surfaceAlt, 0, 19));
         clearChatBtn.setVisibility(View.GONE);
         clearChatBtn.setOnClickListener(v -> clearCurrentChartChat());
         LinearLayout.LayoutParams ccLp = new LinearLayout.LayoutParams(-2, -2);
@@ -602,19 +579,13 @@ public final class MainActivity extends Activity {
         topBar.addView(clearChatBtn, ccLp);
 
         UiTheme.IconPillButton summaryBtn = makeCompactIconPill(
-                R.drawable.ic_sparkle, getString(R.string.summary_button), p.tealSoft, p.teal, 0);
-        summaryBtn.setMinimumHeight(dp(40));
+                R.drawable.ic_sparkle, getString(R.string.summary_button), p.series1Soft, p.series1, 0);
+        summaryBtn.setMinimumHeight(dp(38));
         summaryBtn.setPadding(dp(14), dp(6), dp(14), dp(6));
         summaryBtn.setOnClickListener(v -> requestSummary());
         topBar.addView(summaryBtn, new LinearLayout.LayoutParams(-2, -2));
 
         page.addView(topBar, new LinearLayout.LayoutParams(-1, -2));
-
-        if (p.dark) {
-            View div = new View(this);
-            div.setBackgroundColor(p.divider);
-            page.addView(div, new LinearLayout.LayoutParams(-1, Math.max(1, dp(1))));
-        }
 
         // Scrollable Chat Stream
         qaScroll = new ScrollView(this);
@@ -623,29 +594,18 @@ public final class MainActivity extends Activity {
 
         LinearLayout streamWrap = new LinearLayout(this);
         streamWrap.setOrientation(LinearLayout.VERTICAL);
-        streamWrap.setPadding(dp(16), dp(16), dp(16), dp(16));
+        streamWrap.setPadding(dp(18), dp(8), dp(18), dp(16));
 
         qaEmptyState = new LinearLayout(this);
         qaEmptyState.setOrientation(LinearLayout.VERTICAL);
-        qaEmptyState.setGravity(Gravity.CENTER_HORIZONTAL);
-        qaEmptyState.setPadding(dp(8), dp(18), dp(8), dp(12));
-
-        FrameLayout sparkCircle = new FrameLayout(this);
-        sparkCircle.setBackground(UiTheme.circleButton(this, p, p.tealSoft, 0));
-        ImageView sparkImg = new ImageView(this);
-        sparkImg.setImageResource(R.drawable.ic_sparkle);
-        sparkImg.setImageTintList(ColorStateList.valueOf(p.teal));
-        sparkCircle.addView(sparkImg, new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
-        qaEmptyState.addView(sparkCircle, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        qaEmptyState.setPadding(dp(2), dp(12), dp(2), dp(12));
 
         TextView emptyTitle = makeHeading(getString(R.string.qa_empty_title), 18);
-        emptyTitle.setGravity(Gravity.CENTER);
-        addWithMargin(qaEmptyState, emptyTitle, 14);
+        qaEmptyState.addView(emptyTitle);
 
-        TextView emptyDesc = makeText(getString(R.string.qa_empty_desc), 14, p.inkSecondary);
-        emptyDesc.setGravity(Gravity.CENTER);
-        emptyDesc.setLineSpacing(0f, 1.3f);
-        addWithMargin(qaEmptyState, emptyDesc, 6);
+        TextView emptyDesc = makeText(getString(R.string.qa_empty_desc), 13.5f, p.inkSecondary);
+        emptyDesc.setLineSpacing(0f, 1.35f);
+        addWithMargin(qaEmptyState, emptyDesc, 4);
 
         qaEmptyPrompts = new LinearLayout(this);
         qaEmptyPrompts.setOrientation(LinearLayout.VERTICAL);
@@ -660,11 +620,10 @@ public final class MainActivity extends Activity {
         qaScroll.addView(streamWrap);
         page.addView(qaScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        // Docked Bottom Composer Bar with Voice Input + Send
+        // Clean Docked Composer Bar
         LinearLayout composer = new LinearLayout(this);
         composer.setOrientation(LinearLayout.VERTICAL);
         composer.setBackgroundColor(p.surface);
-        if (!p.dark) composer.setElevation(dp(6));
 
         View topDivider = new View(this);
         topDivider.setBackgroundColor(p.divider);
@@ -672,7 +631,7 @@ public final class MainActivity extends Activity {
 
         HorizontalScrollView chipScroll = new HorizontalScrollView(this);
         chipScroll.setHorizontalScrollBarEnabled(false);
-        chipScroll.setPadding(dp(12), dp(8), dp(12), dp(4));
+        chipScroll.setPadding(dp(14), dp(9), dp(14), dp(4));
         qaQuickRow = new LinearLayout(this);
         qaQuickRow.setOrientation(LinearLayout.HORIZONTAL);
         chipScroll.addView(qaQuickRow);
@@ -681,16 +640,16 @@ public final class MainActivity extends Activity {
         LinearLayout inputRow = new LinearLayout(this);
         inputRow.setOrientation(LinearLayout.HORIZONTAL);
         inputRow.setGravity(Gravity.CENTER_VERTICAL);
-        inputRow.setPadding(dp(12), dp(4), dp(12), dp(10));
+        inputRow.setPadding(dp(14), dp(4), dp(14), dp(10));
 
         questionInput = new EditText(this);
         questionInput.setHint(R.string.question_hint);
         questionInput.setTextSize(15);
         questionInput.setTextColor(p.inkPrimary);
         questionInput.setHintTextColor(p.inkMuted);
-        questionInput.setBackground(UiTheme.card(this, p.bgCanvas, p.dark ? p.border : 0, 24));
+        questionInput.setBackground(UiTheme.surface(this, p.surfaceAlt, 24));
         questionInput.setPadding(dp(16), dp(10), dp(16), dp(10));
-        questionInput.setMinimumHeight(dp(46));
+        questionInput.setMinimumHeight(dp(44));
         questionInput.setSingleLine(true);
         questionInput.setImeOptions(EditorInfo.IME_ACTION_SEND);
         questionInput.setOnEditorActionListener((v, actionId, event) -> {
@@ -705,7 +664,7 @@ public final class MainActivity extends Activity {
         inputRow.addView(questionInput, new LinearLayout.LayoutParams(0, -2, 1f));
 
         ImageButton voiceBtn = makeCircleIconButton(
-                R.drawable.ic_mic, p.surfaceAlt, p.teal, 44,
+                R.drawable.ic_mic, p.surfaceAlt, p.inkPrimary, 44,
                 getString(R.string.cd_voice_input));
         voiceBtn.setOnClickListener(v -> startVoiceQuestion());
         LinearLayout.LayoutParams micLp = new LinearLayout.LayoutParams(dp(44), dp(44));
@@ -713,7 +672,7 @@ public final class MainActivity extends Activity {
         inputRow.addView(voiceBtn, micLp);
 
         ImageButton sendBtn = makeCircleIconButton(
-                R.drawable.ic_send, p.teal, p.tealOnFilled, 44,
+                R.drawable.ic_send, p.ctaBg, p.ctaFg, 44,
                 getString(R.string.cd_send));
         sendBtn.setOnClickListener(v -> submitQuestion(questionInput.getText().toString()));
         LinearLayout.LayoutParams sendLp = new LinearLayout.LayoutParams(dp(44), dp(44));
@@ -727,7 +686,7 @@ public final class MainActivity extends Activity {
     }
 
     // =========================================================================
-    // TAB 2: LIBRARY & SETTINGS (Sparkline Cards + Theme + Cloud + Guide)
+    // TAB 2: LIBRARY & SETTINGS (Gallery Sparkline Cards & Preferences)
     // =========================================================================
 
     private View buildLibraryPage() {
@@ -737,35 +696,35 @@ public final class MainActivity extends Activity {
 
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(dp(16), dp(14), dp(16), dp(22));
+        container.setPadding(dp(18), dp(14), dp(18), dp(24));
         scroll.addView(container);
 
-        container.addView(makeHeading(getString(R.string.library_heading), 22));
+        TextView pageTitle = makeHeading(getString(R.string.library_heading), 22);
+        pageTitle.setLetterSpacing(-0.01f);
+        container.addView(pageTitle);
 
-        // 1. Built-in Charts with Sparkline Previews
-        TextView chartsHeading = makeText(getString(R.string.library_section_charts), 13.5f, p.inkSecondary);
+        TextView chartsHeading = makeText(getString(R.string.library_section_charts), 13f, p.inkMuted);
         chartsHeading.setTypeface(Typeface.DEFAULT_BOLD);
-        addWithMargin(container, chartsHeading, 16);
+        addWithMargin(container, chartsHeading, 18);
 
         libraryChartsContainer = new LinearLayout(this);
         libraryChartsContainer.setOrientation(LinearLayout.VERTICAL);
         addWithMargin(container, libraryChartsContainer, 8);
 
-        // 2. Display & Low-Vision High-Contrast Appearance Card
-        TextView appHeading = makeText(getString(R.string.library_section_appearance), 13.5f, p.inkSecondary);
+        TextView appHeading = makeText(getString(R.string.library_section_appearance), 13f, p.inkMuted);
         appHeading.setTypeface(Typeface.DEFAULT_BOLD);
-        addWithMargin(container, appHeading, 18);
+        addWithMargin(container, appHeading, 20);
 
-        LinearLayout appearanceCard = makeElevatedCard(18, 2, 16, 14);
+        LinearLayout appearanceCard = makeStudioCard(22, 1.5f, 18, 16);
         appearanceCard.addView(makeHeading(
                 getString(p.dark ? R.string.theme_label_dark : R.string.theme_label_light), 16));
         TextView appDesc = makeText(getString(R.string.library_appearance_desc), 13.5f, p.inkSecondary);
-        appDesc.setLineSpacing(0f, 1.3f);
-        addWithMargin(appearanceCard, appDesc, 4);
+        appDesc.setLineSpacing(0f, 1.35f);
+        addWithMargin(appearanceCard, appDesc, 5);
 
         UiTheme.IconPillButton themeSwitchBtn = makeCompactIconPill(
-                R.drawable.ic_contrast, getString(R.string.theme_switch_btn), p.tealSoft, p.teal, 0);
-        themeSwitchBtn.setMinimumHeight(dp(44));
+                R.drawable.ic_contrast, getString(R.string.theme_switch_btn), p.surfaceAlt, p.inkPrimary, 0);
+        themeSwitchBtn.setMinimumHeight(dp(42));
         themeSwitchBtn.setPadding(dp(16), dp(8), dp(16), dp(8));
         themeSwitchBtn.setOnClickListener(v -> toggleTheme());
         LinearLayout.LayoutParams tsLp = new LinearLayout.LayoutParams(-2, -2);
@@ -773,30 +732,29 @@ public final class MainActivity extends Activity {
         appearanceCard.addView(themeSwitchBtn, tsLp);
         addWithMargin(container, appearanceCard, 8);
 
-        // 3. Cloud Q&A Configuration Card
-        TextView cloudHeading = makeText(getString(R.string.library_section_cloud), 13.5f, p.inkSecondary);
+        TextView cloudHeading = makeText(getString(R.string.library_section_cloud), 13f, p.inkMuted);
         cloudHeading.setTypeface(Typeface.DEFAULT_BOLD);
-        addWithMargin(container, cloudHeading, 18);
+        addWithMargin(container, cloudHeading, 20);
 
-        LinearLayout cloudCard = makeElevatedCard(18, 2, 16, 14);
+        LinearLayout cloudCard = makeStudioCard(22, 1.5f, 18, 16);
         libraryCloudStatusTitle = makeHeading("", 16);
         cloudCard.addView(libraryCloudStatusTitle);
         libraryCloudStatusSub = makeText("", 13.5f, p.inkSecondary);
-        libraryCloudStatusSub.setLineSpacing(0f, 1.25f);
-        addWithMargin(cloudCard, libraryCloudStatusSub, 4);
+        libraryCloudStatusSub.setLineSpacing(0f, 1.3f);
+        addWithMargin(cloudCard, libraryCloudStatusSub, 5);
 
         LinearLayout cloudActions = new LinearLayout(this);
         cloudActions.setOrientation(LinearLayout.HORIZONTAL);
         UiTheme.IconPillButton configBtn = makeCompactIconPill(
-                R.drawable.ic_settings, getString(R.string.cloud_config), p.tealSoft, p.teal, 0);
-        configBtn.setMinimumHeight(dp(44));
+                R.drawable.ic_settings, getString(R.string.cloud_config), p.surfaceAlt, p.inkPrimary, 0);
+        configBtn.setMinimumHeight(dp(42));
         configBtn.setPadding(dp(14), dp(8), dp(14), dp(8));
         configBtn.setOnClickListener(v -> showCloudConfigDialog());
         cloudActions.addView(configBtn);
 
         libraryCloudClearBtn = makeCompactIconPill(
-                0, getString(R.string.cloud_dialog_clear), p.surfaceAlt, p.inkSecondary, p.border);
-        libraryCloudClearBtn.setMinimumHeight(dp(44));
+                0, getString(R.string.cloud_dialog_clear), p.surfaceAlt, p.inkSecondary, 0);
+        libraryCloudClearBtn.setMinimumHeight(dp(42));
         libraryCloudClearBtn.setPadding(dp(14), dp(8), dp(14), dp(8));
         libraryCloudClearBtn.setOnClickListener(v -> {
             prefs.edit().remove(KEY_CLOUD_URL).apply();
@@ -810,14 +768,13 @@ public final class MainActivity extends Activity {
         addWithMargin(cloudCard, cloudActions, 12);
         addWithMargin(container, cloudCard, 8);
 
-        // 4. Touch-Audio & TalkBack Guide
-        TextView guideHeading = makeText(getString(R.string.library_section_guide), 13.5f, p.inkSecondary);
+        TextView guideHeading = makeText(getString(R.string.library_section_guide), 13f, p.inkMuted);
         guideHeading.setTypeface(Typeface.DEFAULT_BOLD);
-        addWithMargin(container, guideHeading, 18);
+        addWithMargin(container, guideHeading, 20);
 
-        LinearLayout guideCard = makeElevatedCard(18, 2, 16, 14);
+        LinearLayout guideCard = makeStudioCard(22, 1.5f, 18, 16);
         TextView guideText = makeText(getString(R.string.library_guide_text), 13.5f, p.inkSecondary);
-        guideText.setLineSpacing(0f, 1.42f);
+        guideText.setLineSpacing(0f, 1.45f);
         guideCard.addView(guideText);
         addWithMargin(container, guideCard, 8);
 
@@ -825,14 +782,13 @@ public final class MainActivity extends Activity {
     }
 
     // =========================================================================
-    // BOTTOM NAVIGATION BAR
+    // MINIMALIST BOTTOM NAVIGATION BAR
     // =========================================================================
 
     private LinearLayout buildBottomNavigation() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.VERTICAL);
         bar.setBackgroundColor(p.surface);
-        if (!p.dark) bar.setElevation(dp(8));
 
         View topHairline = new View(this);
         topHairline.setBackgroundColor(p.divider);
@@ -840,7 +796,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(dp(8), dp(6), dp(8), dp(6));
+        row.setPadding(dp(12), dp(6), dp(12), dp(6));
 
         int[] icons = {R.drawable.ic_explore, R.drawable.ic_qa, R.drawable.ic_library};
         int[] labels = {R.string.tab_explore, R.string.tab_qa, R.string.tab_library};
@@ -852,19 +808,19 @@ public final class MainActivity extends Activity {
             item.setGravity(Gravity.CENTER);
             item.setClickable(true);
             item.setFocusable(true);
-            item.setMinimumHeight(dp(52));
+            item.setMinimumHeight(dp(50));
             item.setContentDescription(getString(labels[i]));
             item.setOnClickListener(v -> switchTab(tabIdx, true));
 
             FrameLayout pill = new FrameLayout(this);
             ImageView icon = new ImageView(this);
             icon.setImageResource(icons[i]);
-            pill.addView(icon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
-            item.addView(pill, new LinearLayout.LayoutParams(dp(56), dp(30)));
+            pill.addView(icon, new FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER));
+            item.addView(pill, new LinearLayout.LayoutParams(dp(52), dp(28)));
 
             TextView lbl = new TextView(this);
             lbl.setText(labels[i]);
-            lbl.setTextSize(12);
+            lbl.setTextSize(11.5f);
             lbl.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(-2, -2);
             tLp.topMargin = dp(2);
@@ -897,16 +853,16 @@ public final class MainActivity extends Activity {
         libraryPage.setVisibility(tab == TAB_LIBRARY ? View.VISIBLE : View.GONE);
 
         if (animate) {
-            target.setAlpha(0.9f);
+            target.setAlpha(0.92f);
             target.animate().alpha(1f).setDuration(130L).start();
         }
 
         for (int i = 0; i < 3; i++) {
             boolean active = i == tab;
             navTabs[i].setSelected(active);
-            navIconPills[i].setBackground(active ? UiTheme.navPill(this, p.tealSoft) : null);
-            navIcons[i].setImageTintList(ColorStateList.valueOf(active ? p.teal : p.inkSecondary));
-            navLabels[i].setTextColor(active ? p.teal : p.inkSecondary);
+            navIconPills[i].setBackground(active ? UiTheme.navPill(this, p.surfaceAlt) : null);
+            navIcons[i].setImageTintList(ColorStateList.valueOf(active ? p.inkPrimary : p.inkMuted));
+            navLabels[i].setTextColor(active ? p.inkPrimary : p.inkMuted);
             navLabels[i].setTypeface(active ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         }
     }
@@ -969,10 +925,11 @@ public final class MainActivity extends Activity {
         chartView.setComparing(false);
         chartView.clearHighlightRange();
 
-        chartTitleView.setText(chart.title != null ? chart.title : chart.chartId);
-        applyQualityBadge(chartQualityPill, chart.dataQualityTag());
-        qaChartPill.setText((chart.title != null ? chart.title : chart.chartId)
-                + " · " + chartQualityPill.getText());
+        String qualityLabel = qualityLabelFor(chart.dataQualityTag());
+        String title = chart.title != null ? chart.title : chart.chartId;
+        headerSubtitleView.setText(getString(R.string.app_name) + "  ·  " + qualityLabel);
+        chartTitleView.setText(title);
+        qaChartSubtitle.setText(title + "  ·  " + qualityLabel);
 
         rebuildQuickQuestions(chart);
         rebuildLibraryCards();
@@ -987,20 +944,16 @@ public final class MainActivity extends Activity {
         updateReadout(announce);
     }
 
+    private String qualityLabelFor(ChartContract.DataQualityTag tag) {
+        if (tag == ChartContract.DataQualityTag.EXACT) return getString(R.string.quality_exact);
+        if (tag == ChartContract.DataQualityTag.ESTIMATED) return getString(R.string.quality_estimated);
+        return getString(R.string.quality_trend_only);
+    }
+
     private void applyQualityBadge(TextView badge, ChartContract.DataQualityTag tag) {
-        if (tag == ChartContract.DataQualityTag.EXACT) {
-            badge.setText(R.string.quality_exact);
-            badge.setTextColor(p.okFg);
-            badge.setBackground(UiTheme.pill(this, p.okBg, 0));
-        } else if (tag == ChartContract.DataQualityTag.ESTIMATED) {
-            badge.setText(R.string.quality_estimated);
-            badge.setTextColor(p.warnFg);
-            badge.setBackground(UiTheme.pill(this, p.warnBg, 0));
-        } else {
-            badge.setText(R.string.quality_trend_only);
-            badge.setTextColor(p.plum);
-            badge.setBackground(UiTheme.pill(this, p.plumSoft, 0));
-        }
+        badge.setText(qualityLabelFor(tag));
+        badge.setTextColor(p.inkSecondary);
+        badge.setBackground(UiTheme.pill(this, p.surfaceAlt, 0));
     }
 
     private void updateSegmentedControl() {
@@ -1011,28 +964,33 @@ public final class MainActivity extends Activity {
         }
         segmentedTrack.setVisibility(View.VISIBLE);
         int activeIdx = comparing ? 2 : chartView.series();
+
+        segmentSwatches[0].setImageDrawable(UiTheme.seriesSwatch(this, p.series1, true));
+        segmentSwatches[1].setImageDrawable(UiTheme.seriesSwatch(this, p.series2, false));
+
         String[] labels = {
-                "● " + chart.seriesName(0),
-                "■ " + chart.seriesName(1),
+                chart.seriesName(0),
+                chart.seriesName(1),
                 getString(R.string.seg_compare)
         };
-        int[] activeColors = {p.teal, p.plum, p.accent};
 
         for (int i = 0; i < 3; i++) {
-            Button btn = segmentButtons[i];
-            btn.setText(labels[i]);
+            LinearLayout seg = segmentItems[i];
+            TextView lbl = segmentLabels[i];
+            lbl.setText(labels[i]);
+            seg.setContentDescription(labels[i]);
             boolean selected = i == activeIdx;
-            btn.setSelected(selected);
+            seg.setSelected(selected);
             if (selected) {
-                btn.setBackground(UiTheme.segmentedThumb(this, p));
-                if (!p.dark) btn.setElevation(dp(2));
-                btn.setTextColor(activeColors[i]);
-                btn.setTypeface(Typeface.DEFAULT_BOLD);
+                seg.setBackground(UiTheme.segmentedThumb(this, p));
+                if (!p.dark) seg.setElevation(dp(1.5f));
+                lbl.setTextColor(p.inkPrimary);
+                lbl.setTypeface(Typeface.DEFAULT_BOLD);
             } else {
-                btn.setBackground(null);
-                btn.setElevation(0);
-                btn.setTextColor(p.inkSecondary);
-                btn.setTypeface(Typeface.DEFAULT);
+                seg.setBackground(null);
+                seg.setElevation(0);
+                lbl.setTextColor(p.inkSecondary);
+                lbl.setTypeface(Typeface.DEFAULT);
             }
         }
     }
@@ -1067,22 +1025,20 @@ public final class MainActivity extends Activity {
 
         String eyebrow;
         String heroValue;
-        int heroColor;
         String fullSentence;
 
         if (comparing && chart.seriesCount() == 2) {
-            eyebrow = chart.pointLabel(index) + " · " + getString(R.string.readout_tag_compare);
+            readoutSwatchView.setVisibility(View.GONE);
+            eyebrow = chart.pointLabel(index) + "  ·  " + getString(R.string.readout_tag_compare);
             ChartContract.Reading r0 = chart.sample(0, index).reading;
             ChartContract.Reading r1 = chart.sample(1, index).reading;
             if (!r0.hasNumericValue() || !r1.hasNumericValue()) {
                 String reason = !r0.hasNumericValue() ? r0.reason : r1.reason;
                 heroValue = getString(R.string.hero_missing_title);
-                heroColor = p.errFg;
                 fullSentence = getString(R.string.comparison_missing_readout, chart.pointLabel(index), reason);
             } else {
                 ChartContract.Reading diff = ChartEngine.computeDifference(r0, r1);
                 heroValue = "相差 " + ChartEngine.formatReading(diff, unit);
-                heroColor = p.accent;
                 fullSentence = getString(
                         R.string.comparison_readout,
                         chart.pointLabel(index),
@@ -1093,43 +1049,45 @@ public final class MainActivity extends Activity {
                         ChartEngine.formatReading(diff, unit)
                 );
             }
-        } else if (!isInterpolated) {
-            eyebrow = chart.pointLabel(index) + " · " + chart.seriesName(sIdx);
-            ChartContract.Reading r = chart.sample(sIdx, index).reading;
-            if (!r.hasNumericValue()) {
-                heroValue = getString(R.string.hero_missing_title);
-                heroColor = p.plum;
-                fullSentence = getString(R.string.point_missing_readout, chart.pointLabel(index),
-                        chart.seriesName(sIdx), ChartEngine.formatReading(r, unit));
-            } else {
-                heroValue = ChartEngine.formatReading(r, unit);
-                heroColor = sIdx == 0 ? p.teal : p.plum;
-                fullSentence = getString(R.string.point_readout, chart.pointLabel(index),
-                        chart.seriesName(sIdx), ChartEngine.formatReading(r, unit));
-            }
         } else {
-            int left = Math.max(0, Math.min(chart.pointCount() - 2, (int) Math.floor(position)));
-            eyebrow = chart.pointLabel(left) + " → " + chart.pointLabel(left + 1) + " · " + chart.seriesName(sIdx);
-            double val = ChartEngine.interpolatedValue(chart, sIdx, position);
-            heroColor = p.warnFg;
-            if (!Double.isNaN(val)) {
-                heroValue = "约 " + ChartEngine.formatNumber(val) + unit;
-                fullSentence = getString(R.string.interpolated_readout, chart.pointLabel(left),
-                        chart.pointLabel(left + 1), chart.seriesName(sIdx),
-                        ChartEngine.formatNumber(val) + unit);
+            readoutSwatchView.setVisibility(View.VISIBLE);
+            readoutSwatchView.setImageDrawable(UiTheme.seriesSwatch(
+                    this, sIdx == 0 ? p.series1 : p.series2, sIdx == 0));
+
+            if (!isInterpolated) {
+                eyebrow = chart.pointLabel(index) + "  ·  " + chart.seriesName(sIdx);
+                ChartContract.Reading r = chart.sample(sIdx, index).reading;
+                if (!r.hasNumericValue()) {
+                    heroValue = getString(R.string.hero_missing_title);
+                    fullSentence = getString(R.string.point_missing_readout, chart.pointLabel(index),
+                            chart.seriesName(sIdx), ChartEngine.formatReading(r, unit));
+                } else {
+                    heroValue = ChartEngine.formatReading(r, unit);
+                    fullSentence = getString(R.string.point_readout, chart.pointLabel(index),
+                            chart.seriesName(sIdx), ChartEngine.formatReading(r, unit));
+                }
             } else {
-                double ratio = ChartEngine.interpolatedHeightRatio(chart, sIdx, position);
-                int pct = (int) Math.round((Double.isNaN(ratio) ? 0.0 : ratio) * 100.0);
-                heroValue = "相对 " + pct + "%";
-                fullSentence = getString(R.string.interpolated_trend_readout, chart.pointLabel(left),
-                        chart.pointLabel(left + 1), chart.seriesName(sIdx), Integer.toString(pct));
+                int left = Math.max(0, Math.min(chart.pointCount() - 2, (int) Math.floor(position)));
+                eyebrow = chart.pointLabel(left) + " → " + chart.pointLabel(left + 1) + "  ·  " + chart.seriesName(sIdx);
+                double val = ChartEngine.interpolatedValue(chart, sIdx, position);
+                if (!Double.isNaN(val)) {
+                    heroValue = "约 " + ChartEngine.formatNumber(val) + unit;
+                    fullSentence = getString(R.string.interpolated_readout, chart.pointLabel(left),
+                            chart.pointLabel(left + 1), chart.seriesName(sIdx),
+                            ChartEngine.formatNumber(val) + unit);
+                } else {
+                    double ratio = ChartEngine.interpolatedHeightRatio(chart, sIdx, position);
+                    int pct = (int) Math.round((Double.isNaN(ratio) ? 0.0 : ratio) * 100.0);
+                    heroValue = "相对 " + pct + "%";
+                    fullSentence = getString(R.string.interpolated_trend_readout, chart.pointLabel(left),
+                            chart.pointLabel(left + 1), chart.seriesName(sIdx), Integer.toString(pct));
+                }
             }
         }
 
-        readoutAccentStripe.setBackground(UiTheme.surface(this, heroColor, 4));
         readoutEyebrow.setText(eyebrow);
         heroValueView.setText(heroValue);
-        heroValueView.setTextColor(heroColor);
+        heroValueView.setTextColor(p.inkPrimary);
 
         readoutDetailView.setAccessibilityLiveRegion(discrete && !jumpInProgress
                 ? View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -1155,7 +1113,7 @@ public final class MainActivity extends Activity {
 
         readoutTagsRow.removeAllViews();
         if (Math.abs(position - index) >= 1e-4) {
-            addReadoutTag(getString(R.string.readout_tag_interpolated), p.warnBg, p.warnFg);
+            addReadoutTag(getString(R.string.readout_tag_interpolated), p.surfaceAlt, p.inkSecondary);
         } else {
             ChartContract.Reading r = chart.sample(sIdx, index).reading;
             if (r.quality == ChartContract.Reading.Quality.ESTIMATED) {
@@ -1165,7 +1123,7 @@ public final class MainActivity extends Activity {
             }
         }
         if (lastFeatureText != null && !lastFeatureText.isEmpty()) {
-            addReadoutTag(lastFeatureText, p.accentSoft, p.accent);
+            addReadoutTag(lastFeatureText, p.series1Soft, p.series1);
         }
     }
 
@@ -1184,7 +1142,7 @@ public final class MainActivity extends Activity {
             return;
         }
         contextStrip.setVisibility(View.VISIBLE);
-        if (hasFeature) {
+        if (hasFeature && !hasRange) {
             featurePill.setVisibility(View.VISIBLE);
             featurePill.setText(lastFeatureText);
         } else {
@@ -1223,18 +1181,18 @@ public final class MainActivity extends Activity {
         if (playing) {
             playBtn.updateContent(
                     R.drawable.ic_stop, getString(R.string.stop_play),
-                    p.accentOnFilled, UiTheme.filledButton(this, p, p.accent, 0, 23),
+                    p.series2OnFilled, UiTheme.filledButton(this, p, p.series2, 0, 24),
                     getString(R.string.cd_stop));
         } else {
             playBtn.updateContent(
                     R.drawable.ic_play, getString(R.string.play_full),
-                    p.tealOnFilled, UiTheme.filledButton(this, p, p.teal, 0, 23),
+                    p.ctaFg, UiTheme.filledButton(this, p, p.ctaBg, 0, 24),
                     getString(R.string.cd_play));
         }
     }
 
     // =========================================================================
-    // Q&A FLOW (Per-Segment Cards + Voice Input + Retained History)
+    // Q&A FLOW (Quiet Editorial Cards + Tonal Return Chips + Voice Input)
     // =========================================================================
 
     private void rebuildQuickQuestions(ChartContract.Chart chart) {
@@ -1259,39 +1217,35 @@ public final class MainActivity extends Activity {
             presets.add("第3次数值是多少？");
         }
 
-        featuredQuestion = presets.isEmpty() ? "" : presets.get(0);
-        quickAskBannerText.setText(getString(R.string.quick_ask_prefix, featuredQuestion));
-
         for (int i = 0; i < presets.size(); i++) {
             final String q = presets.get(i);
 
             Button chip = new Button(this);
             chip.setText(q);
-            chip.setTextSize(13f);
-            chip.setTypeface(Typeface.DEFAULT_BOLD);
+            chip.setTextSize(12.5f);
             chip.setAllCaps(false);
-            chip.setTextColor(p.inkPrimary);
-            chip.setMinimumHeight(dp(36));
+            chip.setTextColor(p.inkSecondary);
+            chip.setMinimumHeight(dp(34));
             chip.setMinimumWidth(0);
             chip.setStateListAnimator(null);
-            chip.setBackground(UiTheme.filledButton(this, p, p.bgCanvas, p.dark ? p.border : 0, 18));
-            chip.setPadding(dp(12), dp(6), dp(12), dp(6));
+            chip.setBackground(UiTheme.filledButton(this, p, p.surfaceAlt, 0, 17));
+            chip.setPadding(dp(12), dp(5), dp(12), dp(5));
             chip.setOnClickListener(v -> submitQuestion(q));
             LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(-2, -2);
             if (i > 0) cLp.leftMargin = dp(8);
             qaQuickRow.addView(chip, cLp);
 
-            LinearLayout card = makeElevatedCard(16, 1, 14, 12);
+            LinearLayout card = makeStudioCard(18, 1f, 16, 13);
             card.setOrientation(LinearLayout.HORIZONTAL);
             card.setGravity(Gravity.CENTER_VERTICAL);
             card.setClickable(true);
             card.setFocusable(true);
-            TextView tv = makeText(q, 15, p.inkPrimary);
+            TextView tv = makeText(q, 14.5f, p.inkPrimary);
             card.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
             ImageView arrow = new ImageView(this);
             arrow.setImageResource(R.drawable.ic_next);
-            arrow.setImageTintList(ColorStateList.valueOf(p.teal));
-            card.addView(arrow, new LinearLayout.LayoutParams(dp(18), dp(18)));
+            arrow.setImageTintList(ColorStateList.valueOf(p.inkMuted));
+            card.addView(arrow, new LinearLayout.LayoutParams(dp(17), dp(17)));
             card.setOnClickListener(v -> submitQuestion(q));
             addWithMargin(qaEmptyPrompts, card, i == 0 ? 0 : 8);
         }
@@ -1405,8 +1359,8 @@ public final class MainActivity extends Activity {
 
         TextView bubble = makeText(text, 15, p.userBubbleFg);
         bubble.setBackground(UiTheme.chatBubbleUser(this, p));
-        bubble.setPadding(dp(14), dp(10), dp(14), dp(10));
-        bubble.setLineSpacing(0f, 1.25f);
+        bubble.setPadding(dp(15), dp(10), dp(15), dp(10));
+        bubble.setLineSpacing(0f, 1.28f);
         bubble.setMaxWidth(dp(280));
         row.addView(bubble, new LinearLayout.LayoutParams(-2, -2));
 
@@ -1423,8 +1377,7 @@ public final class MainActivity extends Activity {
 
         TextView tv = makeText(getString(R.string.asking_progress), 14, p.inkSecondary);
         tv.setBackground(UiTheme.chatBubbleAssistant(this, p));
-        if (!p.dark) tv.setElevation(dp(1));
-        tv.setPadding(dp(14), dp(10), dp(14), dp(10));
+        tv.setPadding(dp(15), dp(11), dp(15), dp(11));
         loadingBubble.addView(tv, new LinearLayout.LayoutParams(-2, -2));
 
         addWithMargin(qaMessageList, loadingBubble, 10);
@@ -1458,21 +1411,26 @@ public final class MainActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(UiTheme.chatBubbleAssistant(this, p));
-        if (!p.dark) card.setElevation(dp(2));
-        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        if (!p.dark) card.setElevation(dp(1.5f));
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
 
-        LinearLayout badges = new LinearLayout(this);
-        badges.setOrientation(LinearLayout.HORIZONTAL);
-        badges.setGravity(Gravity.CENTER_VERTICAL);
-        TextView statusPill = makePillText("", p.okBg, p.okFg, 0);
-        applyAnswerStatusBadge(statusPill, result);
-        badges.addView(statusPill);
+        // Quiet single-line status dot + metadata caption (no noisy dual-badge clutter)
+        LinearLayout metaHeader = new LinearLayout(this);
+        metaHeader.setOrientation(LinearLayout.HORIZONTAL);
+        metaHeader.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView sourcePill = makePillText(result.source.label, p.bgCanvas, p.inkSecondary, 0);
-        LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(-2, -2);
-        spLp.leftMargin = dp(6);
-        badges.addView(sourcePill, spLp);
-        card.addView(badges);
+        int dotColor = answerStatusDotColor(result);
+        ImageView dot = new ImageView(this);
+        dot.setImageDrawable(UiTheme.seriesSwatch(this, dotColor, true));
+        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(dp(7), dp(7));
+        dLp.rightMargin = dp(7);
+        metaHeader.addView(dot, dLp);
+
+        TextView metaText = makeText(
+                answerStatusText(result) + "  ·  " + result.source.label, 12f, p.inkMuted);
+        metaText.setTypeface(Typeface.DEFAULT_BOLD);
+        metaHeader.addView(metaText);
+        card.addView(metaHeader);
 
         Set<String> renderedAnchorKeys = new HashSet<>();
         boolean multiSegment = result.segments.size() > 1;
@@ -1484,20 +1442,17 @@ public final class MainActivity extends Activity {
             segBlock.setOrientation(LinearLayout.VERTICAL);
 
             if (multiSegment) {
-                LinearLayout segRow = new LinearLayout(this);
-                segRow.setOrientation(LinearLayout.HORIZONTAL);
-                View stripe = new View(this);
-                stripe.setBackground(UiTheme.surface(this, segmentStripeColor(result, seg), 3));
-                LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(dp(3), -1);
-                stLp.rightMargin = dp(10);
-                segRow.addView(stripe, stLp);
-
-                LinearLayout segCol = new LinearLayout(this);
-                segCol.setOrientation(LinearLayout.VERTICAL);
+                if (i > 0) {
+                    View segDiv = new View(this);
+                    segDiv.setBackgroundColor(p.divider);
+                    LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1)));
+                    divLp.bottomMargin = dp(10);
+                    segBlock.addView(segDiv, divLp);
+                }
                 TextView tv = makeText(seg.text, 15f, p.inkPrimary);
-                tv.setLineSpacing(0f, 1.32f);
+                tv.setLineSpacing(0f, 1.38f);
                 if (firstBodyTv == null) firstBodyTv = tv;
-                segCol.addView(tv);
+                segBlock.addView(tv);
 
                 LinearLayout inlineAnchors = new LinearLayout(this);
                 inlineAnchors.setOrientation(LinearLayout.VERTICAL);
@@ -1508,13 +1463,11 @@ public final class MainActivity extends Activity {
                     }
                 }
                 if (inlineAnchors.getChildCount() > 0) {
-                    addWithMargin(segCol, inlineAnchors, 8);
+                    addWithMargin(segBlock, inlineAnchors, 8);
                 }
-                segRow.addView(segCol, new LinearLayout.LayoutParams(0, -2, 1f));
-                segBlock.addView(segRow);
             } else {
                 TextView tv = makeText(seg.text, 15.5f, p.inkPrimary);
-                tv.setLineSpacing(0f, 1.32f);
+                tv.setLineSpacing(0f, 1.38f);
                 firstBodyTv = tv;
                 segBlock.addView(tv);
 
@@ -1530,10 +1483,9 @@ public final class MainActivity extends Activity {
                     addWithMargin(segBlock, inlineAnchors, 10);
                 }
             }
-            addWithMargin(card, segBlock, i == 0 ? 10 : 12);
+            addWithMargin(card, segBlock, 10);
         }
 
-        // Defensive fallback for any finding anchors not cited by a segment
         LinearLayout extraAnchors = new LinearLayout(this);
         extraAnchors.setOrientation(LinearLayout.VERTICAL);
         for (ChartContract.Finding f : result.findings) {
@@ -1555,7 +1507,7 @@ public final class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.START);
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(-1, -2);
-        cardLp.rightMargin = dp(20);
+        cardLp.rightMargin = dp(14);
         row.addView(card, cardLp);
 
         addWithMargin(qaMessageList, row, 10);
@@ -1571,14 +1523,35 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private int segmentStripeColor(CloudQaClient.QaResult result, ChartContract.ExplainSegment seg) {
-        for (String fid : seg.factIds) {
-            ChartContract.Finding f = result.findById(fid);
-            if (f == null) continue;
-            if (f.status == ChartContract.Finding.Status.INSUFFICIENT) return p.errFg;
-            if (f.status == ChartContract.Finding.Status.UNCERTAIN) return p.warnFg;
+    private int answerStatusDotColor(CloudQaClient.QaResult result) {
+        if (result.replyKind == CloudQaClient.ReplyKind.CLARIFY) return p.warnFg;
+        if (result.replyKind == CloudQaClient.ReplyKind.UNSUPPORTED) return p.inkMuted;
+        ChartContract.Finding.Status worst = worstStatus(result);
+        if (worst == ChartContract.Finding.Status.INSUFFICIENT) return p.errFg;
+        if (worst == ChartContract.Finding.Status.UNCERTAIN) return p.warnFg;
+        return p.okFg;
+    }
+
+    private String answerStatusText(CloudQaClient.QaResult result) {
+        if (result.replyKind == CloudQaClient.ReplyKind.CLARIFY) return getString(R.string.status_clarify);
+        if (result.replyKind == CloudQaClient.ReplyKind.UNSUPPORTED) return getString(R.string.status_unsupported);
+        ChartContract.Finding.Status worst = worstStatus(result);
+        if (worst == ChartContract.Finding.Status.INSUFFICIENT) return getString(R.string.status_insufficient);
+        if (worst == ChartContract.Finding.Status.UNCERTAIN) return getString(R.string.status_uncertain);
+        return getString(R.string.status_ok);
+    }
+
+    private ChartContract.Finding.Status worstStatus(CloudQaClient.QaResult result) {
+        ChartContract.Finding.Status worst = ChartContract.Finding.Status.OK;
+        for (ChartContract.Finding f : result.findings) {
+            if (f.status == ChartContract.Finding.Status.INSUFFICIENT) {
+                return ChartContract.Finding.Status.INSUFFICIENT;
+            }
+            if (f.status == ChartContract.Finding.Status.UNCERTAIN) {
+                worst = ChartContract.Finding.Status.UNCERTAIN;
+            }
         }
-        return p.teal;
+        return worst;
     }
 
     private void addFindingAnchors(
@@ -1596,7 +1569,7 @@ public final class MainActivity extends Activity {
                         : getString(R.string.return_to_point, chart.pointLabel(pIdx));
                 UiTheme.IconPillButton jumpBtn = makeReturnAnchorButton(btnLabel);
                 jumpBtn.setOnClickListener(v -> jumpToPointAnchor(chart, anchor));
-                addWithMargin(container, jumpBtn, container.getChildCount() == 0 ? 0 : 7);
+                addInlineAnchorButton(container, jumpBtn);
             } else {
                 String key = "R:" + anchor.startPointId + ":" + anchor.endPointId;
                 if (!seenKeys.add(key)) continue;
@@ -1607,68 +1580,36 @@ public final class MainActivity extends Activity {
                         chart.pointLabel(sIdx), chart.pointLabel(eIdx));
                 UiTheme.IconPillButton jumpBtn = makeReturnAnchorButton(btnLabel);
                 jumpBtn.setOnClickListener(v -> jumpToRangeAnchor(chart, anchor));
-                addWithMargin(container, jumpBtn, container.getChildCount() == 0 ? 0 : 7);
+                addInlineAnchorButton(container, jumpBtn);
             }
         }
     }
 
+    /** Refined soft-cobalt tonal pill button instead of heavy full-width orange bars. */
     private UiTheme.IconPillButton makeReturnAnchorButton(String label) {
         UiTheme.IconPillButton btn = new UiTheme.IconPillButton(this);
-        btn.setMinimumHeight(dp(42));
-        btn.setPadding(dp(14), dp(8), dp(14), dp(8));
+        btn.setMinimumHeight(dp(40));
+        btn.setPadding(dp(14), dp(8), dp(16), dp(8));
         btn.configure(
                 R.drawable.ic_target, label, 13.5f,
-                p.accentOnFilled, 17, UiTheme.filledButton(this, p, p.accent, 0, 14));
+                p.series1, 16, UiTheme.filledButton(this, p, p.series1Soft, 0, 20));
         return btn;
+    }
+
+    private void addInlineAnchorButton(LinearLayout container, View child) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        if (container.getChildCount() > 0) lp.topMargin = dp(7);
+        container.addView(child, lp);
     }
 
     private void animateBubbleEntrance(View view) {
         view.setAlpha(0f);
-        view.setTranslationY(dp(8));
-        view.animate().alpha(1f).translationY(0f).setDuration(160L).start();
+        view.setTranslationY(dp(6));
+        view.animate().alpha(1f).translationY(0f).setDuration(150L).start();
     }
 
     private void scrollQaToBottom() {
         qaScroll.post(() -> qaScroll.fullScroll(View.FOCUS_DOWN));
-    }
-
-    private void applyAnswerStatusBadge(TextView pill, CloudQaClient.QaResult result) {
-        if (result.replyKind == CloudQaClient.ReplyKind.CLARIFY) {
-            pill.setText(R.string.status_clarify);
-            pill.setTextColor(p.warnFg);
-            pill.setBackground(UiTheme.pill(this, p.warnBg, 0));
-            return;
-        }
-        if (result.replyKind == CloudQaClient.ReplyKind.UNSUPPORTED) {
-            pill.setText(R.string.status_unsupported);
-            pill.setTextColor(p.inkSecondary);
-            pill.setBackground(UiTheme.pill(this, p.disabledBg, 0));
-            return;
-        }
-
-        ChartContract.Finding.Status worst = ChartContract.Finding.Status.OK;
-        for (ChartContract.Finding f : result.findings) {
-            if (f.status == ChartContract.Finding.Status.INSUFFICIENT) {
-                worst = ChartContract.Finding.Status.INSUFFICIENT;
-                break;
-            }
-            if (f.status == ChartContract.Finding.Status.UNCERTAIN) {
-                worst = ChartContract.Finding.Status.UNCERTAIN;
-            }
-        }
-        if (worst == ChartContract.Finding.Status.INSUFFICIENT) {
-            pill.setText(R.string.status_insufficient);
-            pill.setTextColor(p.errFg);
-            pill.setBackground(UiTheme.pill(this, p.errBg, 0));
-        } else if (worst == ChartContract.Finding.Status.UNCERTAIN) {
-            pill.setText(R.string.status_uncertain);
-            pill.setTextColor(p.warnFg);
-            pill.setBackground(UiTheme.pill(this, p.warnBg, 0));
-        } else {
-            pill.setText(R.string.status_ok);
-            pill.setTextColor(p.okFg);
-            pill.setBackground(UiTheme.pill(this, p.okBg, 0));
-        }
     }
 
     private void jumpToPointAnchor(ChartContract.Chart chart, ChartContract.Anchor anchor) {
@@ -1748,8 +1689,8 @@ public final class MainActivity extends Activity {
     private void rebuildLibraryCards() {
         libraryChartsContainer.removeAllViews();
         String[] descriptions = {
-                "甲、乙两组一至五月精确成绩对比，适合体验双音色触听、交点轻振与双线比较。",
-                "本周早晚气温图像估读，带误差区间棒，用于演示“约”字播报与误差重叠难以区分。",
+                "甲、乙两组一至五月精确成绩对比，支持双音色触听、交点轻振与双线比较。",
+                "本周早晚气温图像估读，带误差区间棒，演示“约”字播报与误差重叠难以区分。",
                 "纵轴部分刻度模糊的实验波动图，中段缺值但保留走势高度，可完整听出起伏。"
         };
 
@@ -1760,11 +1701,10 @@ public final class MainActivity extends Activity {
 
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(active
-                    ? UiTheme.card(this, p.surface, p.teal, 18)
-                    : UiTheme.card(this, p.surface, p.dark ? p.border : 0, 18));
-            if (!p.dark) card.setElevation(dp(active ? 3 : 2));
-            card.setPadding(dp(16), dp(14), dp(16), dp(14));
+            card.setBackground(UiTheme.card(
+                    this, p.surface, active ? p.series1 : (p.dark ? p.border : p.divider), 22));
+            if (!p.dark) card.setElevation(dp(active ? 2.5f : 1f));
+            card.setPadding(dp(18), dp(16), dp(18), dp(16));
             card.setClickable(true);
             card.setFocusable(true);
             card.setOnClickListener(v -> {
@@ -1772,7 +1712,6 @@ public final class MainActivity extends Activity {
                 switchTab(TAB_EXPLORE, true);
             });
 
-            // Horizontal split: Left info + Right Sparkline thumbnail
             LinearLayout mainRow = new LinearLayout(this);
             mainRow.setOrientation(LinearLayout.HORIZONTAL);
             mainRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1786,27 +1725,32 @@ public final class MainActivity extends Activity {
             LinearLayout metaRow = new LinearLayout(this);
             metaRow.setOrientation(LinearLayout.HORIZONTAL);
             metaRow.setGravity(Gravity.CENTER_VERTICAL);
-            TextView qPill = makePillText("", p.okBg, p.okFg, 0);
+            TextView qPill = makePillText("", p.surfaceAlt, p.inkSecondary, 0);
             applyQualityBadge(qPill, c.dataQualityTag());
             metaRow.addView(qPill);
 
             if (active) {
-                TextView activePill = makePillText(
-                        "✓ " + getString(R.string.library_active_badge), p.tealSoft, p.teal, 0);
+                UiTheme.IconPillButton activeBadge = new UiTheme.IconPillButton(this);
+                activeBadge.setClickable(false);
+                activeBadge.setFocusable(false);
+                activeBadge.setPadding(dp(9), dp(3), dp(10), dp(3));
+                activeBadge.configure(
+                        R.drawable.ic_check, getString(R.string.library_active_badge),
+                        11f, p.series1, 12, UiTheme.pill(this, p.series1Soft, 0));
                 LinearLayout.LayoutParams apLp = new LinearLayout.LayoutParams(-2, -2);
                 apLp.leftMargin = dp(6);
-                metaRow.addView(activePill, apLp);
+                metaRow.addView(activeBadge, apLp);
             }
             addWithMargin(infoCol, metaRow, 6);
 
-            String stat = c.seriesCount() + " 条曲线 · " + c.pointCount() + " 个采样点";
-            TextView statTv = makeText(stat, 12.5f, p.inkMuted);
-            addWithMargin(infoCol, statTv, 4);
+            String stat = c.seriesCount() + " 条曲线  ·  " + c.pointCount() + " 个采样点";
+            TextView statTv = makeText(stat, 12f, p.inkMuted);
+            addWithMargin(infoCol, statTv, 5);
 
             mainRow.addView(infoCol, new LinearLayout.LayoutParams(0, -2, 1f));
 
             MiniChartView sparkline = new MiniChartView(this, c, p);
-            LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(dp(86), dp(56));
+            LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(dp(88), dp(58));
             spLp.leftMargin = dp(12);
             mainRow.addView(sparkline, spLp);
 
@@ -1814,7 +1758,7 @@ public final class MainActivity extends Activity {
 
             if (i < descriptions.length) {
                 TextView descTv = makeText(descriptions[i], 13.5f, p.inkSecondary);
-                descTv.setLineSpacing(0f, 1.3f);
+                descTv.setLineSpacing(0f, 1.35f);
                 addWithMargin(card, descTv, 10);
             }
 
@@ -1870,9 +1814,9 @@ public final class MainActivity extends Activity {
         String url = getCloudUrl().trim();
         boolean online = !url.isEmpty();
         cloudBadgeBtn.setBackground(UiTheme.circleButton(
-                this, p, online ? p.tealSoft : p.surface, p.dark ? p.border : 0));
+                this, p, online ? p.series1Soft : p.surfaceAlt, 0));
         cloudBadgeBtn.setImageTintList(ColorStateList.valueOf(
-                online ? p.teal : p.inkPrimary));
+                online ? p.series1 : p.inkPrimary));
 
         if (libraryCloudStatusTitle != null) {
             libraryCloudStatusTitle.setText(online ? R.string.cloud_mode_online : R.string.cloud_mode_offline);
@@ -1961,11 +1905,11 @@ public final class MainActivity extends Activity {
     // NATIVE VIEW FACTORY HELPERS
     // =========================================================================
 
-    private LinearLayout makeElevatedCard(float radiusDp, float elevationDp, int padH, int padV) {
+    private LinearLayout makeStudioCard(float radiusDp, float elevationDp, int padH, int padV) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(UiTheme.card(this, p.surface, p.dark ? p.border : 0, radiusDp));
-        if (!p.dark) card.setElevation(dp(elevationDp));
+        card.setBackground(UiTheme.card(this, p.surface, p.dark ? p.border : p.divider, radiusDp));
+        if (!p.dark && elevationDp > 0) card.setElevation(dp(elevationDp));
         card.setPadding(dp(padH), dp(padV), dp(padH), dp(padV));
         return card;
     }
@@ -1988,11 +1932,11 @@ public final class MainActivity extends Activity {
     private TextView makePillText(String text, int bgColor, int fgColor, int strokeColor) {
         TextView tv = new TextView(this);
         tv.setText(text);
-        tv.setTextSize(11.5f);
+        tv.setTextSize(11f);
         tv.setTextColor(fgColor);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
         tv.setBackground(UiTheme.pill(this, bgColor, strokeColor));
-        tv.setPadding(dp(10), dp(4), dp(10), dp(4));
+        tv.setPadding(dp(9), dp(3.5f), dp(9), dp(3.5f));
         tv.setSingleLine(true);
         tv.setEllipsize(TextUtils.TruncateAt.END);
         return tv;
@@ -2003,7 +1947,7 @@ public final class MainActivity extends Activity {
         UiTheme.IconPillButton btn = new UiTheme.IconPillButton(this);
         btn.setMinimumHeight(dp(36));
         btn.setPadding(dp(12), dp(6), dp(12), dp(6));
-        btn.configure(iconRes, text, 13f, fg, 15,
+        btn.configure(iconRes, text, 12.5f, fg, 15,
                 UiTheme.filledButton(this, p, bg, strokeColor, 18));
         return btn;
     }
@@ -2014,7 +1958,7 @@ public final class MainActivity extends Activity {
         btn.setImageResource(iconRes);
         btn.setImageTintList(ColorStateList.valueOf(tint));
         btn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        btn.setBackground(UiTheme.circleButton(this, p, bg, p.dark ? p.border : 0));
+        btn.setBackground(UiTheme.circleButton(this, p, bg, 0));
         btn.setStateListAnimator(null);
         btn.setContentDescription(contentDesc);
         int pad = dp(Math.max(8, (sizeDp - 20) / 2));

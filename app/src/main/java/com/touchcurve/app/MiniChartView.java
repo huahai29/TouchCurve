@@ -9,7 +9,7 @@ import android.graphics.Path;
 import android.graphics.Shader;
 import android.view.View;
 
-/** Compact decorative sparkline thumbnail preview for Chart Library cards. */
+/** Editorial sparkline thumbnail preview for Chart Library cards. */
 final class MiniChartView extends View {
     private final ChartContract.Chart chart;
     private final UiTheme.Palette palette;
@@ -22,7 +22,7 @@ final class MiniChartView extends View {
         super(context);
         this.chart = chart;
         this.palette = palette;
-        this.dash = new DashPathEffect(new float[]{dp(4), dp(3)}, 0);
+        this.dash = new DashPathEffect(new float[]{dp(3.5f), dp(2.8f)}, 0);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
@@ -37,31 +37,29 @@ final class MiniChartView extends View {
         paint.setPathEffect(null);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(palette.surfaceAlt);
-        canvas.drawRoundRect(0, 0, w, h, dp(12), dp(12), paint);
+        canvas.drawRoundRect(0, 0, w, h, dp(14), dp(14), paint);
 
         if (palette.dark) {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(dp(1));
             paint.setColor(palette.border);
-            canvas.drawRoundRect(dp(0.5f), dp(0.5f), w - dp(0.5f), h - dp(0.5f), dp(12), dp(12), paint);
+            canvas.drawRoundRect(dp(0.5f), dp(0.5f), w - dp(0.5f), h - dp(0.5f), dp(14), dp(14), paint);
         }
 
-        float left = dp(9);
-        float right = w - dp(9);
-        float top = dp(9);
-        float bottom = h - dp(9);
+        float left = dp(10);
+        float right = w - dp(10);
+        float top = dp(10);
+        float bottom = h - dp(10);
         if (right <= left || bottom <= top) return;
 
-        // Subtle mid guide
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(dp(0.9f));
+        paint.setStrokeWidth(dp(0.8f));
         paint.setColor(palette.divider);
         float midY = (top + bottom) / 2f;
         canvas.drawLine(left, midY, right, midY, paint);
 
-        // Draw series 1 (if present) beneath series 0
         for (int s = chart.seriesCount() - 1; s >= 0; s--) {
-            int color = s == 0 ? palette.teal : palette.plum;
+            int color = s == 0 ? palette.series1 : palette.series2;
             linePath.rewind();
             areaPath.rewind();
             boolean started = false;
@@ -92,13 +90,13 @@ final class MiniChartView extends View {
                 paint.setStyle(Paint.Style.FILL);
                 paint.setShader(new LinearGradient(
                         0, top, 0, bottom,
-                        palette.tealFillTop, palette.surfaceAlt & 0x00FFFFFF, Shader.TileMode.CLAMP));
+                        palette.series1FillTop, palette.surfaceAlt & 0x00FFFFFF, Shader.TileMode.CLAMP));
                 canvas.drawPath(areaPath, paint);
                 paint.setShader(null);
             }
 
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(dp(s == 0 ? 2.2f : 1.8f));
+            paint.setStrokeWidth(dp(s == 0 ? 2.1f : 1.7f));
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStrokeJoin(Paint.Join.ROUND);
             paint.setColor(color);
@@ -106,7 +104,6 @@ final class MiniChartView extends View {
             canvas.drawPath(linePath, paint);
             paint.setPathEffect(null);
 
-            // Endpoints & missing hollow dots
             for (int p = 0; p < chart.pointCount(); p++) {
                 double hr = chart.heightRatio(s, p);
                 if (Double.isNaN(hr)) continue;
@@ -117,17 +114,19 @@ final class MiniChartView extends View {
                     float y = bottom - (float) (ChartContract.clamp01(hr) * (bottom - top));
                     paint.setStyle(Paint.Style.FILL);
                     paint.setColor(palette.surfaceAlt);
-                    canvas.drawCircle(x, y, dp(2.3f), paint);
+                    canvas.drawCircle(x, y, dp(2.4f), paint);
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setStrokeWidth(dp(1.3f));
                     paint.setColor(color);
-                    canvas.drawCircle(x, y, dp(2.3f), paint);
+                    canvas.drawCircle(x, y, dp(2.1f), paint);
                 } else if (isEndpoint) {
                     float x = left + (float) (chart.xAxis.points.get(p).xRatio * (right - left));
                     float y = bottom - (float) (ChartContract.clamp01(hr) * (bottom - top));
                     paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(palette.surfaceAlt);
+                    canvas.drawCircle(x, y, dp(3.1f), paint);
                     paint.setColor(color);
-                    canvas.drawCircle(x, y, dp(2.3f), paint);
+                    canvas.drawCircle(x, y, dp(2.1f), paint);
                 }
             }
         }
