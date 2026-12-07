@@ -211,15 +211,15 @@ final class UiTheme {
         if (window == null) return;
         window.setStatusBarColor(p.bgCanvas);
         window.setNavigationBarColor(p.surface);
+        View decor = window.getDecorView();
         if (Build.VERSION.SDK_INT >= 30) {
-            WindowInsetsController controller = window.getInsetsController();
+            WindowInsetsController controller = decor != null ? decor.getWindowInsetsController() : null;
             if (controller != null) {
                 int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                         | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
                 controller.setSystemBarsAppearance(p.dark ? 0 : mask, mask);
             }
-        } else {
-            View decor = window.getDecorView();
+        } else if (decor != null) {
             int flags = decor.getSystemUiVisibility();
             if (p.dark) {
                 flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;

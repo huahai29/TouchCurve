@@ -155,7 +155,6 @@ public final class MainActivity extends Activity {
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         boolean darkMode = prefs.getBoolean(KEY_DARK_MODE, false);
         p = UiTheme.palette(darkMode);
-        UiTheme.applyWindowChrome(this, p);
 
         speedIndex = Math.max(0, Math.min(SPEED_VALUES.length - 1, prefs.getInt(KEY_PLAY_SPEED, 0)));
         accessibility = getSystemService(AccessibilityManager.class);
@@ -230,6 +229,7 @@ public final class MainActivity extends Activity {
         }
 
         setContentView(rootShell);
+        UiTheme.applyWindowChrome(this, p);
         if (Build.VERSION.SDK_INT >= 35) rootShell.requestApplyInsets();
     }
 
