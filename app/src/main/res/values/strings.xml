@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">摸得到的曲线</string>
+    <string name="instructions">按住图表左右拖动听走势，也可以用上个月和下个月逐点读数。</string>
+    <string name="chart_key">示例成绩（分） · 甲组实线圆点 · 乙组虚线方点</string>
+    <string name="graph_name">两组示例成绩折线图</string>
+    <string name="graph_state">%1$s，%2$s</string>
+    <string name="previous">上个月</string>
+    <string name="next">下个月</string>
+    <string name="switch_series">切换到%1$s</string>
+    <string name="compare">比较本月两组数值</string>
+    <string name="point">%1$s，%2$s %3$s%4$s。</string>
+    <string name="interpolated">%1$s到%2$s之间，%3$s插值约 %4$s%5$s。</string>
+    <string name="comparison">%1$s，%2$s %3$s%7$s，%4$s %5$s%7$s，相差 %6$s%7$s。</string>
+    <string name="question_heading">图表问题</string>
+    <string name="question">哪个月两组相差最多？</string>
+    <string name="single_answer">%1$s差距最大，相差 %2$s%3$s。</string>
+    <string name="tied_answer">%1$s的差距并列最大，均相差 %2$s%3$s。</string>
+    <string name="list_separator">、</string>
+    <string name="return_to_point">回到数据点 · %1$s</string>
+    <string name="audio_unavailable">无法播放音调，请检查手机的媒体音频。</string>
+</resources>
