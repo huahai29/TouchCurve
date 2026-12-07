@@ -9,7 +9,7 @@ import android.graphics.Path;
 import android.graphics.Shader;
 import android.view.View;
 
-/** Editorial sparkline thumbnail preview for Chart Library cards. */
+/** Sparkline thumbnail preview for Chart Library cards using Indigo (#3451D1) and Amber (#E07A1F). */
 final class MiniChartView extends View {
     private final ChartContract.Chart chart;
     private final UiTheme.Palette palette;
@@ -96,7 +96,7 @@ final class MiniChartView extends View {
             }
 
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(dp(s == 0 ? 2.1f : 1.7f));
+            paint.setStrokeWidth(dp(s == 0 ? 2.2f : 1.8f));
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStrokeJoin(Paint.Join.ROUND);
             paint.setColor(color);
@@ -114,7 +114,7 @@ final class MiniChartView extends View {
                     float y = bottom - (float) (ChartContract.clamp01(hr) * (bottom - top));
                     paint.setStyle(Paint.Style.FILL);
                     paint.setColor(palette.surfaceAlt);
-                    canvas.drawCircle(x, y, dp(2.4f), paint);
+                    canvas.drawCircle(x, y, dp(2.3f), paint);
                     paint.setStyle(Paint.Style.STROKE);
                     paint.setStrokeWidth(dp(1.3f));
                     paint.setColor(color);
@@ -123,10 +123,8 @@ final class MiniChartView extends View {
                     float x = left + (float) (chart.xAxis.points.get(p).xRatio * (right - left));
                     float y = bottom - (float) (ChartContract.clamp01(hr) * (bottom - top));
                     paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(palette.surfaceAlt);
-                    canvas.drawCircle(x, y, dp(3.1f), paint);
                     paint.setColor(color);
-                    canvas.drawCircle(x, y, dp(2.1f), paint);
+                    canvas.drawCircle(x, y, dp(2.2f), paint);
                 }
             }
         }

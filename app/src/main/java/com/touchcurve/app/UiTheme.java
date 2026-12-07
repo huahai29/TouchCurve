@@ -25,8 +25,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Editorial Warm-Porcelain & Cobalt/Vermilion visual design system
- * (with Warm Obsidian Studio Dark Mode) and accessible native widget builders.
+ * Warm Linen & Espresso UI chrome paired with high-contrast Indigo (#3451D1)
+ * and Amber (#E07A1F) data curves.
  */
 final class UiTheme {
     private UiTheme() {}
@@ -35,39 +35,41 @@ final class UiTheme {
         final boolean dark;
         final int bgCanvas;
         final int surface;
-        final int surfaceAlt;
-        final int surfaceTint;
+        final int surfaceAlt;      // soft warm circle buttons (#F6F1EC)
+        final int lattePill;       // active tab / tag / x-axis pill (#EFE5DC)
+        final int segSelectedBg;   // active segmented item (#EADFD4)
         final int border;
         final int divider;
+        final int axisLine;
         final int gridLine;
+        final int cursorLine;
 
         final int inkPrimary;
         final int inkSecondary;
         final int inkMuted;
 
-        // Primary CTA (sculpted charcoal ink in light mode, luminous ink in dark mode)
+        // Primary UI Chrome Accent (Warm Espresso Brown #6E432C)
+        final int brand;
+        final int brandInk;        // dark espresso text on latte pills (#3D271B)
         final int ctaBg;
         final int ctaFg;
 
-        // Series 1: Royal Cobalt Blue
+        // Series 1: Indigo Blue (#3451D1)
         final int series1;
         final int series1Soft;
         final int series1FillTop;
         final int series1OnFilled;
 
-        // Series 2: Warm Vermilion Coral
+        // Series 2: Warm Amber (#E07A1F)
         final int series2;
         final int series2Soft;
         final int series2FillTop;
         final int series2OnFilled;
 
-        // Compare / Range Highlight Accent: Warm Amber-Indigo
+        // Compare / Range Highlight Accent
         final int accent;
         final int accentSoft;
         final int accentBand;
-        final int accentOnFilled;
-
-        // Floating Chart Tooltip (high-taste inverted ink capsule)
         final int tooltipBg;
         final int tooltipFg;
 
@@ -84,27 +86,31 @@ final class UiTheme {
         final int userBubbleFg;
 
         private Palette(
-                boolean dark, int bgCanvas, int surface, int surfaceAlt, int surfaceTint,
-                int border, int divider, int gridLine,
+                boolean dark, int bgCanvas, int surface, int surfaceAlt, int lattePill, int segSelectedBg,
+                int border, int divider, int axisLine, int gridLine, int cursorLine,
                 int inkPrimary, int inkSecondary, int inkMuted,
-                int ctaBg, int ctaFg,
+                int brand, int brandInk, int ctaBg, int ctaFg,
                 int series1, int series1Soft, int series1FillTop, int series1OnFilled,
                 int series2, int series2Soft, int series2FillTop, int series2OnFilled,
-                int accent, int accentSoft, int accentBand, int accentOnFilled,
-                int tooltipBg, int tooltipFg,
+                int accent, int accentSoft, int accentBand, int tooltipBg, int tooltipFg,
                 int okFg, int okBg, int warnFg, int warnBg, int errFg, int errBg,
                 int disabledBg, int disabledFg, int userBubbleBg, int userBubbleFg) {
             this.dark = dark;
             this.bgCanvas = bgCanvas;
             this.surface = surface;
             this.surfaceAlt = surfaceAlt;
-            this.surfaceTint = surfaceTint;
+            this.lattePill = lattePill;
+            this.segSelectedBg = segSelectedBg;
             this.border = border;
             this.divider = divider;
+            this.axisLine = axisLine;
             this.gridLine = gridLine;
+            this.cursorLine = cursorLine;
             this.inkPrimary = inkPrimary;
             this.inkSecondary = inkSecondary;
             this.inkMuted = inkMuted;
+            this.brand = brand;
+            this.brandInk = brandInk;
             this.ctaBg = ctaBg;
             this.ctaFg = ctaFg;
             this.series1 = series1;
@@ -118,7 +124,6 @@ final class UiTheme {
             this.accent = accent;
             this.accentSoft = accentSoft;
             this.accentBand = accentBand;
-            this.accentOnFilled = accentOnFilled;
             this.tooltipBg = tooltipBg;
             this.tooltipFg = tooltipFg;
             this.okFg = okFg;
@@ -134,58 +139,66 @@ final class UiTheme {
         }
     }
 
-    /** Warm Porcelain Alabaster + Charcoal Ink + Cobalt & Vermilion. */
+    /** Matches uploaded warm cream-espresso design + #3451D1 / #E07A1F curves. */
     private static final Palette LIGHT = new Palette(
             false,
-            0xFFF6F5F1, // bgCanvas: warm porcelain paper
-            0xFFFFFFFF, // surface: crisp white
-            0xFFF1EFEA, // surfaceAlt: warm alabaster stone
-            0xFFEBE8E1, // surfaceTint: segmented track
-            0xFFE2DFD7, // border: subtle warm keyline
-            0xFFEAE7E0, // divider: quiet hairline
-            0xFFF0EEE8, // gridLine: whisper-soft chart grid
-            0xFF17181C, // inkPrimary: deep editorial charcoal
-            0xFF5C606A, // inkSecondary: balanced slate
-            0xFF8C909B, // inkMuted: quiet caption gray
-            0xFF17181C, 0xFFFFFFFF, // ctaBg / ctaFg: sculpted dark-ink primary pill
-            0xFF2554E8, 0xFFEBF0FE, 0x282554E8, 0xFFFFFFFF, // series1: royal cobalt
-            0xFFD94E34, 0xFFFCEEEB, 0x22D94E34, 0xFFFFFFFF, // series2: warm vermilion
-            0xFF2554E8, 0xFFEBF0FE, 0x162554E8, 0xFFFFFFFF, // accent: cohesive cobalt highlight
-            0xFF17181C, 0xFFFFFFFF, // tooltipBg / tooltipFg
-            0xFF157347, 0xFFEAF5EF, // ok
-            0xFFB45309, 0xFFFEF3E2, // warn
+            0xFFF7F3EE, // bgCanvas: warm oatmeal cream
+            0xFFFFFFFF, // surface: pure white card
+            0xFFF6F1EC, // surfaceAlt: soft ivory circle buttons
+            0xFFEFE5DC, // lattePill: warm latte pill (局部谷值 / 四月 / 底部选中块)
+            0xFFEADFD4, // segSelectedBg: selected segment thumb
+            0xFFEAE2D9, // border: subtle warm card edge
+            0xFFEBE4DC, // divider: quiet warm hairline
+            0xFFDFD7CE, // axisLine: left & bottom chart axis
+            0xFFEBE5DE, // gridLine: dashed horizontal grid
+            0xFFB8A08E, // cursorLine: thin vertical cursor line
+            0xFF1C1510, // inkPrimary: deep espresso black
+            0xFF5E5147, // inkSecondary: warm umber
+            0xFF8C7E73, // inkMuted
+            0xFF6E432C, // brand: roasted espresso brown (left bar, play button, speaker)
+            0xFF3B2417, // brandInk: rich dark brown text on latte pills
+            0xFF6E432C, 0xFFFFFFFF, // ctaBg / ctaFg
+            0xFF3451D1, 0xFFEAEEFB, 0x1A3451D1, 0xFFFFFFFF, // series1: #3451D1 Indigo
+            0xFFE07A1F, 0xFFFDF0E3, 0x18E07A1F, 0xFFFFFFFF, // series2: #E07A1F Amber
+            0xFF6E432C, 0xFFEFE5DC, 0x186E432C, 0xFF2B1E17, 0xFFFFFFFF, // accent & tooltip
+            0xFF1E7A4C, 0xFFE8F5EE, // ok
+            0xFFB45309, 0xFFFEF2E0, // warn
             0xFFB91C1C, 0xFFFDECEC, // err
-            0xFFEAE8E2, 0xFFA2A6B0, // disabled
-            0xFF1E222B, 0xFFFFFFFF  // user chat bubble: refined charcoal-indigo
+            0xFFF0EAE4, 0xFFB0A49A, // disabled
+            0xFF6E432C, 0xFFFFFFFF  // user chat bubble
     );
 
-    /** Warm Obsidian Studio + Luminous Periwinkle-Cobalt & Sunset Coral. */
-    private static final Palette STUDIO_DARK = new Palette(
+    /** Harmonious Warm Espresso Dark Mode with luminous Indigo & Amber curves. */
+    private static final Palette WARM_DARK = new Palette(
             true,
-            0xFF0F1115, // bgCanvas: warm obsidian
-            0xFF171A21, // surface: graphite card
-            0xFF20242E, // surfaceAlt: elevated stone
-            0xFF13151B, // surfaceTint: recessed segmented track
-            0xFF282D3A, // border: subtle graphite keyline
-            0xFF222631, // divider
-            0xFF1F232D, // gridLine
-            0xFFF3F4F6, // inkPrimary
-            0xFFA2A8B5, // inkSecondary
-            0xFF6E7584, // inkMuted
-            0xFFF3F4F6, 0xFF111318, // ctaBg / ctaFg: crisp luminous white pill
-            0xFF638BFF, 0xFF1B2542, 0x36638BFF, 0xFF0A1228, // series1: luminous cobalt
-            0xFFFF7A5C, 0xFF39201B, 0x30FF7A5C, 0xFF280D07, // series2: luminous coral
-            0xFF638BFF, 0xFF1B2542, 0x24638BFF, 0xFF0A1228, // accent
-            0xFFF3F4F6, 0xFF111318, // tooltipBg / tooltipFg
-            0xFF4ADE80, 0xFF132E21, // ok
-            0xFFFBBF24, 0xFF352811, // warn
-            0xFFF87171, 0xFF37191C, // err
-            0xFF1C2029, 0xFF565D6B, // disabled
-            0xFF2554E8, 0xFFFFFFFF  // user chat bubble
+            0xFF13110F, // bgCanvas
+            0xFF1D1916, // surface
+            0xFF28221E, // surfaceAlt
+            0xFF332922, // lattePill
+            0xFF382C24, // segSelectedBg
+            0xFF332B25, // border
+            0xFF2B241F, // divider
+            0xFF3A312A, // axisLine
+            0xFF28221D, // gridLine
+            0xFF7D6858, // cursorLine
+            0xFFF5EFEA, // inkPrimary
+            0xFFB8ABA0, // inkSecondary
+            0xFF85786D, // inkMuted
+            0xFFD49A78, // brand
+            0xFFF5E6DC, // brandInk
+            0xFF8B573B, 0xFFFFFFFF, // ctaBg / ctaFg
+            0xFF6D86FF, 0xFF1E2647, 0x2E6D86FF, 0xFF0B122B, // series1 luminous indigo
+            0xFFF59B42, 0xFF3B2816, 0x28F59B42, 0xFF261404, // series2 luminous amber
+            0xFFD49A78, 0xFF332922, 0x24D49A78, 0xFFF5EFEA, 0xFF1C1510,
+            0xFF4ADE80, 0xFF142E20,
+            0xFFFBBF24, 0xFF362811,
+            0xFFF87171, 0xFF37191C,
+            0xFF241F1B, 0xFF63584F,
+            0xFF8B573B, 0xFFFFFFFF
     );
 
     static Palette palette(boolean dark) {
-        return dark ? STUDIO_DARK : LIGHT;
+        return dark ? WARM_DARK : LIGHT;
     }
 
     static int dp(Context ctx, float value) {
@@ -238,18 +251,16 @@ final class UiTheme {
         return card(ctx, bgColor, strokeColor, 999);
     }
 
-    static Drawable segmentedTrack(Context ctx, Palette p) {
-        return card(ctx, p.surfaceTint, p.dark ? p.border : 0, 14);
+    static Drawable segmentedOuterCard(Context ctx, Palette p) {
+        return card(ctx, p.surface, p.dark ? p.border : 0, 18);
     }
 
-    static Drawable segmentedThumb(Context ctx, Palette p) {
-        return p.dark
-                ? card(ctx, p.surfaceAlt, p.border, 11)
-                : surface(ctx, p.surface, 11);
+    static Drawable segmentedSelectedThumb(Context ctx, Palette p) {
+        return surface(ctx, p.segSelectedBg, 13);
     }
 
-    static Drawable navPill(Context ctx, int color) {
-        return surface(ctx, color, 999);
+    static Drawable navActiveCard(Context ctx, Palette p) {
+        return surface(ctx, p.lattePill, 16);
     }
 
     static Drawable chatBubbleUser(Context ctx, Palette p) {
@@ -262,11 +273,13 @@ final class UiTheme {
     }
 
     static Drawable chatBubbleAssistant(Context ctx, Palette p) {
-        float r = dp(ctx, 22);
+        float r = dp(ctx, 20);
         float small = dp(ctx, 6);
         GradientDrawable d = new GradientDrawable();
         d.setColor(p.surface);
-        d.setStroke(Math.max(1, dp(ctx, 1)), p.dark ? p.border : p.divider);
+        if (p.dark) {
+            d.setStroke(Math.max(1, dp(ctx, 1)), p.border);
+        }
         d.setCornerRadii(new float[]{r, r, r, r, r, r, small, small});
         return d;
     }
@@ -287,7 +300,7 @@ final class UiTheme {
         states.addState(new int[]{-android.R.attr.state_enabled}, disabled);
         states.addState(new int[]{}, normal);
 
-        int rippleColor = p.dark ? Color.argb(42, 255, 255, 255) : Color.argb(24, 23, 24, 28);
+        int rippleColor = p.dark ? Color.argb(42, 255, 255, 255) : Color.argb(24, 110, 67, 44);
         return new RippleDrawable(ColorStateList.valueOf(rippleColor), states, null);
     }
 
@@ -321,10 +334,10 @@ final class UiTheme {
         return d;
     }
 
-    /** Crisp geometric swatch (circle for Series 1, rounded square for Series 2) replacing ASCII symbols. */
+    /** Crisp geometric swatch (circle for Series 1, square for Series 2). */
     static Drawable seriesSwatch(Context ctx, int color, boolean circle) {
         final int size = dp(ctx, 8);
-        final float r = dp(ctx, 2.2f);
+        final float r = dp(ctx, 2f);
         Drawable d = new Drawable() {
             private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -405,7 +418,7 @@ final class UiTheme {
                 iconView.setImageTintList(ColorStateList.valueOf(fgColor));
                 int px = dp(getContext(), iconSizeDp);
                 LayoutParams iLp = new LayoutParams(px, px);
-                iLp.rightMargin = dp(getContext(), 6);
+                iLp.rightMargin = dp(getContext(), 7);
                 iconView.setLayoutParams(iLp);
             } else {
                 iconView.setVisibility(GONE);
