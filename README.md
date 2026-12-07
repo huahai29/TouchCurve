@@ -7,6 +7,12 @@
 - [最终产品开发目标与验收大纲](docs/product-goals.md)定义功能范围、验收场景和开发顺序。
 - [数据契约 v1.0](docs/data-contract-v1.md)定义图表结构、问答接口和回图定位规则。
 
+### Android 首页初始化约定
+
+在 `MainActivity.onCreate()` 中，先调用 `setContentView(rootShell)` 设置页面内容，再调用 `UiTheme.applyWindowChrome(this, p)` 应用系统栏样式。系统栏样式依赖窗口的 `DecorView`，过早调用可能因 `DecorView` 尚未初始化而触发 `NullPointerException`，导致应用启动闪退。
+
+修改首页布局、主题或系统栏逻辑时，请保留这一调用顺序。
+
 ## V0.3 新增能力
 
 1. **原生三 Tab 应用界面与高对比深色模式（探索 · 问答 · 图表）**：
