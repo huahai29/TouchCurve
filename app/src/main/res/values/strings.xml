@@ -1,21 +1,67 @@
 <resources>
     <string name="app_name">摸得到的曲线</string>
-    <string name="instructions">按住图表左右拖动听走势，也可以用上个月和下个月逐点读数。</string>
-    <string name="chart_key">示例成绩（分） · 甲组实线圆点 · 乙组虚线方点</string>
-    <string name="graph_name">两组示例成绩折线图</string>
+    <string name="version_badge">V0.3</string>
+    <string name="subtitle">按住图表左右拖动听走势，经过峰值、谷值或交点会轻振提示。</string>
+    <string name="cloud_config">云端设置</string>
+    <string name="cloud_mode_offline">离线模式</string>
+    <string name="cloud_mode_online">云端联调</string>
+    <string name="cloud_dialog_title">配置云端问答服务地址</string>
+    <string name="cloud_dialog_hint">例如 http://192.168.1.10:8080（留空则使用离线本地解析）</string>
+    <string name="cloud_dialog_save">保存配置</string>
+    <string name="cloud_dialog_clear">切回离线</string>
+    <string name="cloud_dialog_cancel">取消</string>
+    <string name="cloud_saved">已保存云端服务地址</string>
+    <string name="cloud_cleared">已切回离线本地问答模式</string>
+
+    <string name="chart_switcher_label">示例图表切换</string>
+    <string name="quality_exact">精确数值</string>
+    <string name="quality_estimated">图像估读（含误差）</string>
+    <string name="quality_trend_only">走势可听（部分缺值）</string>
+
+    <string name="graph_name">%1$s折线图</string>
     <string name="graph_state">%1$s，%2$s</string>
-    <string name="previous">上个月</string>
-    <string name="next">下个月</string>
+    <string name="relative_trend_axis">相对走势</string>
+
+    <string name="readout_tag_single">单点读数</string>
+    <string name="readout_tag_compare">双线比较</string>
+    <string name="readout_tag_interpolated">区间插值</string>
+    <string name="readout_tag_estimated">估读约值</string>
+    <string name="readout_tag_missing">刻度缺失</string>
+
+    <string name="play_full">播放整体走势</string>
+    <string name="stop_play">停止播放</string>
+    <string name="speak_current">朗读当前点</string>
+    <string name="previous">上一个点</string>
+    <string name="next">下一个点</string>
     <string name="switch_series">切换到%1$s</string>
-    <string name="compare">比较本月两组数值</string>
-    <string name="point">%1$s，%2$s %3$s%4$s。</string>
-    <string name="interpolated">%1$s到%2$s之间，%3$s插值约 %4$s%5$s。</string>
-    <string name="comparison">%1$s，%2$s %3$s%7$s，%4$s %5$s%7$s，相差 %6$s%7$s。</string>
-    <string name="question_heading">图表问题</string>
-    <string name="question">哪个月两组相差最多？</string>
-    <string name="single_answer">%1$s差距最大，相差 %2$s%3$s。</string>
-    <string name="tied_answer">%1$s的差距并列最大，均相差 %2$s%3$s。</string>
-    <string name="list_separator">、</string>
+    <string name="compare">双线比较</string>
+    <string name="compare_active">正在双线比较</string>
+
+    <string name="point_readout">%1$s，%2$s %3$s。</string>
+    <string name="point_missing_readout">%1$s，%2$s%3$s（走势仍可触听）。</string>
+    <string name="interpolated_readout">%1$s到%2$s之间，%3$s插值约 %4$s。</string>
+    <string name="interpolated_trend_readout">%1$s到%2$s之间，%3$s相对高度约 %4$s%%。</string>
+    <string name="comparison_readout">%1$s，%2$s %3$s，%4$s %5$s，相差 %6$s。</string>
+    <string name="comparison_missing_readout">%1$s缺少部分刻度值（%2$s），无法计算两组差值。</string>
+
+    <string name="qa_heading">智能问答与图表摘要</string>
+    <string name="summary_button">听图表摘要</string>
+    <string name="question_hint">输入图表问题，例如：哪段下降过？</string>
+    <string name="ask_button">提问</string>
+    <string name="asking_progress">正在分析问题并核对数据…</string>
+    <string name="status_ok">确定结论</string>
+    <string name="status_uncertain">估读难以区分</string>
+    <string name="status_insufficient">证据不足</string>
+    <string name="status_clarify">需要补充</string>
+    <string name="status_unsupported">超出图表范围</string>
+
     <string name="return_to_point">回到数据点 · %1$s</string>
+    <string name="return_to_compare">回到对比点 · %1$s</string>
+    <string name="return_to_range">回到区间 · %1$s至%2$s</string>
+    <string name="replay_range">重听该区间走势</string>
+    <string name="clear_highlight">清除高亮</string>
+    <string name="range_badge_decline">核对区间</string>
+
     <string name="audio_unavailable">无法播放音调，请检查手机的媒体音频。</string>
+    <string name="empty_question_tip">请先输入问题，或点击上方快捷问题。</string>
 </resources>
