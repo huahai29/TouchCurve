@@ -12,6 +12,7 @@ public final class CoreTests {
         testV03ContractAndDemoCharts();
         testV03OperationsAndUncertainty();
         testV03FeaturesAndTrendFallback();
+        testTurningFeedback();
         testV03ContractJson();
         testV03LocalIntentParser();
         System.out.println("PASS: V0.2 core + V0.3 contract, engine, uncertainty, features, JSON codec, and local parser.");
@@ -67,7 +68,7 @@ public final class CoreTests {
                 "retune preserves waveform phase");
         check(measuredHz(change, 480, 1440) < 620, "pitch does not instantly jump");
         equal(620, measuredHz(change, 24000, 48000));
-        for (short s : change) check(Math.abs((int) s) < 5600, "safe digital amplitude");
+        for (short s : change) check(Math.abs((int) s) < 3650, "softened digital amplitude");
         osc.reset(410);
         osc.render(oneSecond, 410);
         check(oneSecond[0] == 0, "new tone begins at silence");
@@ -91,7 +92,7 @@ public final class CoreTests {
         }
         check(differsFromSine, "timbre 1 produces distinct harmonic waveform from sine");
         for (short s : harmonicWave) {
-            check(Math.abs((int) s) < 5600, "harmonic timbre within safe digital amplitude");
+            check(Math.abs((int) s) < 3650, "softened harmonic timbre amplitude");
         }
     }
 
@@ -242,8 +243,53 @@ public final class CoreTests {
         double midRatio = ChartEngine.interpolatedHeightRatio(trend, 0, 1.5);
         equal((0.45 + 0.78) / 2.0, midRatio);
         double hz = ChartEngine.frequencyForHeightRatio(midRatio);
-        check(hz > 200.0 && hz <= 800.0, "trend chart produces valid tone frequency");
+        equal(200.0 + midRatio * 320.0, hz);
+        equal(200.0, ChartEngine.frequencyForHeightRatio(0));
+        equal(520.0, ChartEngine.frequencyForHeightRatio(1));
         check(Double.isNaN(ChartEngine.interpolatedValue(trend, 0, 1.5)), "missing numeric value returns NaN");
+    }
+
+    private static void testTurningFeedback() {
+        List<ChartContract.FeatureMarker> markers = ChartEngine.detectFeatures(ChartContract.DemoCharts.scores(), 0);
+        ChartContract.FeatureMarker peak = TurningFeedback.crossed(markers, 1.9, 2.07, null);
+        ChartContract.FeatureMarker valley = TurningFeedback.crossed(markers, 2.9, 3.2, null);
+        check(peak != null && TurningFeedback.pulses(peak) == 1, "fast movement catches the peak");
+        check(valley != null && TurningFeedback.pulses(valley) == 2, "fast movement catches the valley");
+        check(TurningFeedback.crossed(markers, 2.07, 1.98, peak) == null, "jitter does not repeat a cue");
+        check(TurningFeedback.crossed(markers, 2.5, 1.9, peak) == peak, "returning after leaving plays the cue");
+        check(TurningFeedback.crossed(markers, 3, 3, valley) == null, "staying at a turning point is quiet");
+
+        TurningFeedback.Playback playback = new TurningFeedback.Playback(0, 4, 4000, markers);
+        equal(4400, playback.durationMs());
+        equal(1.6, playback.positionAt(1600));
+        equal(2.0, playback.positionAt(2100));
+        equal(2.1, playback.positionAt(2300));
+        equal(3.0, playback.positionAt(3300));
+        equal(4.0, playback.positionAt(4400));
+        TurningFeedback.Playback range = new TurningFeedback.Playback(2, 3, 1000, markers);
+        equal(2, range.positionAt(180));
+        equal(3, range.positionAt(range.durationMs() - 100));
+
+        Oscillator osc = new Oscillator(RATE);
+        osc.reset(320);
+        osc.render(new short[RATE / 2], 320, false);
+        short[] pcm = new short[RATE / 5];
+        osc.startTurningCue(1);
+        osc.render(pcm, 320, false);
+        check(cueHasSound(pcm, 4, 38), "peak has an audible knock");
+        check(!cueHasSound(pcm, 45, 190), "peak has no second knock");
+        osc.startTurningCue(2);
+        osc.render(pcm, 320, false);
+        check(cueHasSound(pcm, 4, 38), "valley has a first knock");
+        check(!cueHasSound(pcm, 45, 97), "valley has an audible gap");
+        check(cueHasSound(pcm, 104, 138), "valley has a second knock");
+    }
+
+    private static boolean cueHasSound(short[] pcm, int fromMs, int toMs) {
+        for (int frame = fromMs * RATE / 1000; frame < toMs * RATE / 1000; frame++) {
+            if (Math.abs((int) pcm[frame]) > 20) return true;
+        }
+        return false;
     }
 
     private static void testV03ContractJson() throws Exception {

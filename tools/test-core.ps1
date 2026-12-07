@@ -8,6 +8,7 @@ try {
         (Join-Path $src "Curve.java") `
         (Join-Path $src "ChartData.java") `
         (Join-Path $src "Oscillator.java") `
+        (Join-Path $src "TurningFeedback.java") `
         (Join-Path $src "ChartContract.java") `
         (Join-Path $src "ChartEngine.java") `
         (Join-Path $src "ContractJson.java") `

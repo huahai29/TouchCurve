@@ -19,6 +19,9 @@ final class TonePlayer implements AutoCloseable {
     private double targetHz;
     private int targetTimbre;
     private long autoStopUptimeMs;
+    private long turningCueUntilMs;
+    private int pendingCuePulses;
+    private boolean curveAudible;
 
     TonePlayer(Runnable onError) {
         this.onError = onError;
@@ -44,6 +47,9 @@ final class TonePlayer implements AutoCloseable {
             targetHz = hz;
             targetTimbre = timbre;
             autoStopUptimeMs = stopAtMs;
+            pendingCuePulses = 0;
+            turningCueUntilMs = 0;
+            curveAudible = true;
             active = true;
             generation++;
             if (worker == null) {
@@ -60,10 +66,32 @@ final class TonePlayer implements AutoCloseable {
         }
     }
 
+    void playTurningCue(int pulses) {
+        synchronized (signal) {
+            if (!active || closed) return;
+            pendingCuePulses = pulses;
+            turningCueUntilMs = SystemClock.uptimeMillis() + TurningFeedback.durationMs(pulses) + 40;
+        }
+    }
+
+    /** Stops the drag tone while allowing a cue at the release point to finish. */
+    void finishTouchTone() {
+        synchronized (signal) {
+            if (active && SystemClock.uptimeMillis() < turningCueUntilMs) {
+                curveAudible = false;
+                autoStopUptimeMs = turningCueUntilMs;
+            } else {
+                stopTone();
+            }
+        }
+    }
+
     void stopTone() {
         synchronized (signal) {
             active = false;
             autoStopUptimeMs = 0L;
+            pendingCuePulses = 0;
+            turningCueUntilMs = 0;
             generation++;
             signal.notifyAll();
         }
@@ -145,7 +173,16 @@ final class TonePlayer implements AutoCloseable {
                 }
                 if (offset == pcm.length) {
                     oscillator.setTimbre(timbre);
-                    oscillator.render(pcm, hz);
+                    boolean soundCurve;
+                    int pulses;
+                    synchronized (signal) {
+                        if (!active || closed || generation != currentGeneration) continue;
+                        pulses = pendingCuePulses;
+                        pendingCuePulses = 0;
+                        soundCurve = curveAudible;
+                    }
+                    if (pulses > 0) oscillator.startTurningCue(pulses);
+                    oscillator.render(pcm, hz, soundCurve);
                     offset = 0;
                 }
                 synchronized (signal) {

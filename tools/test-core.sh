@@ -8,6 +8,7 @@ javac --release 17 -Xlint:all -Werror -encoding UTF-8 -d "$tmp" \
   "$src/Curve.java" \
   "$src/ChartData.java" \
   "$src/Oscillator.java" \
+  "$src/TurningFeedback.java" \
   "$src/ChartContract.java" \
   "$src/ChartEngine.java" \
   "$src/ContractJson.java" \

@@ -76,7 +76,7 @@ final class ChartEngine {
 
     static double frequencyForHeightRatio(double ratio) {
         if (Double.isNaN(ratio)) return Double.NaN;
-        return 200.0 + ChartContract.clamp01(ratio) * 600.0;
+        return 200.0 + ChartContract.clamp01(ratio) * 320.0;
     }
 
     static String formatNumber(double value) {
