@@ -74,9 +74,68 @@ final class ChartEngine {
         return r0.value + frac * (r1.value - r0.value);
     }
 
-    static double frequencyForHeightRatio(double ratio) {
-        if (Double.isNaN(ratio)) return Double.NaN;
-        return 200.0 + ChartContract.clamp01(ratio) * 600.0;
+    enum Direction { RISING, FALLING, FLAT }
+
+    static final class Sound {
+        final Direction direction;
+        final double gain;
+        final double notesPerSecond;
+
+        Sound(Direction direction, double gain, double notesPerSecond) {
+            this.direction = direction;
+            this.gain = gain;
+            this.notesPerSecond = notesPerSecond;
+        }
+    }
+
+    static Sound curveSound(ChartContract.Chart chart, int series, double position, boolean incoming) {
+        double height = interpolatedHeightRatio(chart, series, position);
+        if (Double.isNaN(height)) return null;
+        int intervals = chart.pointCount() - 1;
+        double slope = 0;
+        if (intervals > 0) {
+            // At a sampled point, use the upcoming segment unless the read moves into that point.
+            int left = incoming ? (int) Math.ceil(position) - 1 : (int) Math.floor(position);
+            left = Math.max(0, Math.min(intervals - 1, left));
+            double width = chart.xAxis.points.get(left + 1).xRatio - chart.xAxis.points.get(left).xRatio;
+            double change = chart.heightRatio(series, left + 1) - chart.heightRatio(series, left);
+            if (width > EPS && !Double.isNaN(change)) slope = change / (width * intervals);
+        }
+        Direction direction = slope > EPS ? Direction.RISING : slope < -EPS ? Direction.FALLING : Direction.FLAT;
+        double pace = 1.15 + 3.1 * Math.pow(Math.min(1.0, Math.abs(slope) / 0.35), 0.8);
+        return new Sound(direction, 0.16 * Math.pow(10.0, (-22 + 22 * height) / 20), pace);
+    }
+
+    static boolean[] turningPoints(ChartContract.Chart chart, int series) {
+        boolean[] turns = new boolean[chart.pointCount()];
+        int previousDirection = 0;
+        double previousHeight = chart.heightRatio(series, 0);
+        for (int point = 1; point < turns.length; point++) {
+            double height = chart.heightRatio(series, point);
+            double change = height - previousHeight;
+            previousHeight = height;
+            if (Double.isNaN(change)) {
+                previousDirection = 0;
+            } else if (Math.abs(change) > EPS) {
+                int direction = change > 0 ? 1 : -1;
+                turns[point - 1] = previousDirection == -direction;
+                previousDirection = direction;
+            }
+        }
+        return turns;
+    }
+
+    static int crossedTurn(boolean[] turns, double from, double to) {
+        if (to > from) {
+            for (int point = (int) Math.floor(from) + 1; point <= to && point < turns.length; point++) {
+                if (turns[point]) return point;
+            }
+        } else if (to < from) {
+            for (int point = (int) Math.ceil(from) - 1; point >= to && point >= 0; point--) {
+                if (turns[point]) return point;
+            }
+        }
+        return -1;
     }
 
     static String formatNumber(double value) {

@@ -32,7 +32,6 @@ final class UiTheme {
     private UiTheme() {}
 
     static final class Palette {
-        final boolean dark;
         final int bgCanvas;
         final int surface;
         final int surfaceAlt;      // soft warm circle buttons (#F6F1EC)
@@ -86,7 +85,7 @@ final class UiTheme {
         final int userBubbleFg;
 
         private Palette(
-                boolean dark, int bgCanvas, int surface, int surfaceAlt, int lattePill, int segSelectedBg,
+                int bgCanvas, int surface, int surfaceAlt, int lattePill, int segSelectedBg,
                 int border, int divider, int axisLine, int gridLine, int cursorLine,
                 int inkPrimary, int inkSecondary, int inkMuted,
                 int brand, int brandInk, int ctaBg, int ctaFg,
@@ -95,7 +94,6 @@ final class UiTheme {
                 int accent, int accentSoft, int accentBand, int tooltipBg, int tooltipFg,
                 int okFg, int okBg, int warnFg, int warnBg, int errFg, int errBg,
                 int disabledBg, int disabledFg, int userBubbleBg, int userBubbleFg) {
-            this.dark = dark;
             this.bgCanvas = bgCanvas;
             this.surface = surface;
             this.surfaceAlt = surfaceAlt;
@@ -140,8 +138,7 @@ final class UiTheme {
     }
 
     /** Matches uploaded warm cream-espresso design + #3451D1 / #E07A1F curves. */
-    private static final Palette LIGHT = new Palette(
-            false,
+    static final Palette LIGHT = new Palette(
             0xFFF7F3EE, // bgCanvas: warm oatmeal cream
             0xFFFFFFFF, // surface: pure white card
             0xFFF6F1EC, // surfaceAlt: soft ivory circle buttons
@@ -168,39 +165,6 @@ final class UiTheme {
             0xFF6E432C, 0xFFFFFFFF  // user chat bubble
     );
 
-    /** Harmonious Warm Espresso Dark Mode with luminous Indigo & Amber curves. */
-    private static final Palette WARM_DARK = new Palette(
-            true,
-            0xFF13110F, // bgCanvas
-            0xFF1D1916, // surface
-            0xFF28221E, // surfaceAlt
-            0xFF332922, // lattePill
-            0xFF382C24, // segSelectedBg
-            0xFF332B25, // border
-            0xFF2B241F, // divider
-            0xFF3A312A, // axisLine
-            0xFF28221D, // gridLine
-            0xFF7D6858, // cursorLine
-            0xFFF5EFEA, // inkPrimary
-            0xFFB8ABA0, // inkSecondary
-            0xFF85786D, // inkMuted
-            0xFFD49A78, // brand
-            0xFFF5E6DC, // brandInk
-            0xFF8B573B, 0xFFFFFFFF, // ctaBg / ctaFg
-            0xFF6D86FF, 0xFF1E2647, 0x2E6D86FF, 0xFF0B122B, // series1 luminous indigo
-            0xFFF59B42, 0xFF3B2816, 0x28F59B42, 0xFF261404, // series2 luminous amber
-            0xFFD49A78, 0xFF332922, 0x24D49A78, 0xFFF5EFEA, 0xFF1C1510,
-            0xFF4ADE80, 0xFF142E20,
-            0xFFFBBF24, 0xFF362811,
-            0xFFF87171, 0xFF37191C,
-            0xFF241F1B, 0xFF63584F,
-            0xFF8B573B, 0xFFFFFFFF
-    );
-
-    static Palette palette(boolean dark) {
-        return dark ? WARM_DARK : LIGHT;
-    }
-
     static int dp(Context ctx, float value) {
         return Math.round(value * ctx.getResources().getDisplayMetrics().density);
     }
@@ -221,16 +185,11 @@ final class UiTheme {
             if (controller != null) {
                 int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
                         | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                controller.setSystemBarsAppearance(p.dark ? 0 : mask, mask);
+                controller.setSystemBarsAppearance(mask, mask);
             }
         } else {
             int flags = decor.getSystemUiVisibility();
-            if (p.dark) {
-                flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            } else {
-                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            }
-            decor.setSystemUiVisibility(flags);
+            decor.setSystemUiVisibility(flags | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         }
     }
 
@@ -256,7 +215,7 @@ final class UiTheme {
     }
 
     static Drawable segmentedOuterCard(Context ctx, Palette p) {
-        return card(ctx, p.surface, p.dark ? p.border : 0, 18);
+        return card(ctx, p.surface, 0, 18);
     }
 
     static Drawable segmentedSelectedThumb(Context ctx, Palette p) {
@@ -281,9 +240,6 @@ final class UiTheme {
         float small = dp(ctx, 6);
         GradientDrawable d = new GradientDrawable();
         d.setColor(p.surface);
-        if (p.dark) {
-            d.setStroke(Math.max(1, dp(ctx, 1)), p.border);
-        }
         d.setCornerRadii(new float[]{r, r, r, r, r, r, small, small});
         return d;
     }
@@ -304,7 +260,7 @@ final class UiTheme {
         states.addState(new int[]{-android.R.attr.state_enabled}, disabled);
         states.addState(new int[]{}, normal);
 
-        int rippleColor = p.dark ? Color.argb(42, 255, 255, 255) : Color.argb(24, 110, 67, 44);
+        int rippleColor = Color.argb(24, 110, 67, 44);
         return new RippleDrawable(ColorStateList.valueOf(rippleColor), states, null);
     }
 
@@ -324,7 +280,7 @@ final class UiTheme {
         states.addState(new int[]{-android.R.attr.state_enabled}, disabled);
         states.addState(new int[]{}, normal);
 
-        int rippleColor = p.dark ? Color.argb(46, 255, 255, 255) : Color.argb(30, 0, 0, 0);
+        int rippleColor = Color.argb(30, 0, 0, 0);
         return new RippleDrawable(ColorStateList.valueOf(rippleColor), states, null);
     }
 

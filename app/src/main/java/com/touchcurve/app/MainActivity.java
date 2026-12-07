@@ -33,6 +33,7 @@ import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -47,8 +48,10 @@ import java.util.Set;
 public final class MainActivity extends Activity {
     private static final String PREFS_NAME = "touchcurve_prefs";
     private static final String KEY_CLOUD_URL = "cloud_base_url";
-    private static final String KEY_DARK_MODE = "high_contrast_dark";
     private static final String KEY_PLAY_SPEED = "playback_speed_idx";
+    private static final String KEY_APP_VOLUME = "app_volume_percent";
+    private static final String KEY_TURN_HAPTICS = "turn_haptic_strength";
+    private static final int MAX_VOLUME_PERCENT = 100;
     private static final int REQUEST_VOICE_INPUT = 1001;
 
     private static final int TAB_EXPLORE = 0;
@@ -58,7 +61,7 @@ public final class MainActivity extends Activity {
     private static final float[] SPEED_VALUES = {1.0f, 1.5f, 0.75f};
     private static final String[] SPEED_LABELS = {"1.0×", "1.5×", "0.75×"};
 
-    /** Retains Q&A turns per chartId across theme switches and screen rotations. */
+    /** Retains Q&A turns per chartId across screen rotations. */
     private static final Map<String, List<ChatTurn>> CHAT_HISTORY = new HashMap<>();
 
     private static final class ChatTurn {
@@ -80,9 +83,9 @@ public final class MainActivity extends Activity {
     }
 
     private final List<ChartContract.Chart> charts = ChartContract.DemoCharts.all();
+    private final UiTheme.Palette p = UiTheme.LIGHT;
 
     private SharedPreferences prefs;
-    private UiTheme.Palette p;
     private TonePlayer tone;
     private CloudQaClient qaClient;
     private TextToSpeech speech;
@@ -92,6 +95,8 @@ public final class MainActivity extends Activity {
     private int activeTab = TAB_EXPLORE;
     private int activeChartIndex;
     private int speedIndex;
+    private int volumePercent;
+    private ChartView.HapticStrength hapticStrength;
     private boolean comparing;
     private boolean jumpInProgress;
     private boolean cameFromQa;
@@ -143,6 +148,7 @@ public final class MainActivity extends Activity {
 
     // Library & Settings page views
     private LinearLayout libraryChartsContainer;
+    private UiTheme.IconPillButton libraryHapticBtn;
     private Button librarySpeedBtn;
     private TextView libraryCloudStatusTitle;
     private TextView libraryCloudStatusSub;
@@ -153,8 +159,14 @@ public final class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        boolean darkMode = prefs.getBoolean(KEY_DARK_MODE, false);
-        p = UiTheme.palette(darkMode);
+        volumePercent = Math.max(0, Math.min(MAX_VOLUME_PERCENT,
+                prefs.getInt(KEY_APP_VOLUME, MAX_VOLUME_PERCENT)));
+        String savedHaptics = prefs.getString(KEY_TURN_HAPTICS, ChartView.HapticStrength.STANDARD.name());
+        try {
+            hapticStrength = ChartView.HapticStrength.valueOf(savedHaptics);
+        } catch (IllegalArgumentException e) {
+            hapticStrength = ChartView.HapticStrength.STANDARD;
+        }
 
         speedIndex = Math.max(0, Math.min(SPEED_VALUES.length - 1, prefs.getInt(KEY_PLAY_SPEED, 0)));
         accessibility = getSystemService(AccessibilityManager.class);
@@ -167,6 +179,7 @@ public final class MainActivity extends Activity {
                 Toast.makeText(this, R.string.audio_unavailable, Toast.LENGTH_LONG).show();
             }
         }));
+        tone.setVolume(appVolume());
 
         buildRootShell();
         applyPlaybackSpeed();
@@ -275,8 +288,8 @@ public final class MainActivity extends Activity {
         settingsSquareBtn.setImageTintList(ColorStateList.valueOf(p.inkPrimary));
         settingsSquareBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         settingsSquareBtn.setBackground(UiTheme.filledButton(
-                this, p, p.surface, p.dark ? p.border : 0, 14));
-        if (!p.dark) settingsSquareBtn.setElevation(dp(2f));
+                this, p, p.surface, 0, 14));
+        settingsSquareBtn.setElevation(dp(2f));
         settingsSquareBtn.setStateListAnimator(null);
         settingsSquareBtn.setContentDescription(getString(R.string.cd_settings));
         settingsSquareBtn.setPadding(dp(11), dp(11), dp(11), dp(11));
@@ -327,7 +340,7 @@ public final class MainActivity extends Activity {
         // Card 2: Chart Card
         FrameLayout chartStage = new FrameLayout(this);
         chartStage.setBackground(UiTheme.surface(this, p.surface, 18));
-        if (!p.dark) chartStage.setElevation(dp(2f));
+        chartStage.setElevation(dp(2f));
         chartStage.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
         chartStage.setClipToOutline(true);
 
@@ -335,11 +348,6 @@ public final class MainActivity extends Activity {
             @Override
             public void onCursorChanged(boolean discrete) {
                 updateReadout(discrete);
-            }
-
-            @Override
-            public void onFeatureDetected(ChartContract.FeatureMarker marker) {
-                updateReadout(false);
             }
 
             @Override
@@ -355,6 +363,7 @@ public final class MainActivity extends Activity {
                 if (speechReady) speech.stop();
             }
         });
+        chartView.setHapticStrength(hapticStrength);
         chartStage.addView(chartView, new FrameLayout.LayoutParams(-1, dp(264)));
         addWithMargin(container, chartStage, 12);
 
@@ -393,7 +402,7 @@ public final class MainActivity extends Activity {
         segmentedCard.setOrientation(LinearLayout.HORIZONTAL);
         segmentedCard.setGravity(Gravity.CENTER_VERTICAL);
         segmentedCard.setBackground(UiTheme.segmentedOuterCard(this, p));
-        if (!p.dark) segmentedCard.setElevation(dp(1.8f));
+        segmentedCard.setElevation(dp(1.8f));
         segmentedCard.setPadding(dp(6), dp(6), dp(6), dp(6));
 
         for (int i = 0; i < 3; i++) {
@@ -506,7 +515,7 @@ public final class MainActivity extends Activity {
         clearChatBtn.setMinimumHeight(dp(38));
         clearChatBtn.setPadding(dp(12), dp(4), dp(12), dp(4));
         clearChatBtn.setStateListAnimator(null);
-        clearChatBtn.setBackground(UiTheme.filledButton(this, p, p.surface, p.dark ? p.border : 0, 19));
+        clearChatBtn.setBackground(UiTheme.filledButton(this, p, p.surface, 0, 19));
         clearChatBtn.setVisibility(View.GONE);
         clearChatBtn.setOnClickListener(v -> clearCurrentChartChat());
         LinearLayout.LayoutParams ccLp = new LinearLayout.LayoutParams(-2, -2);
@@ -643,45 +652,35 @@ public final class MainActivity extends Activity {
         libraryChartsContainer.setOrientation(LinearLayout.VERTICAL);
         addWithMargin(container, libraryChartsContainer, 8);
 
-        TextView appHeading = makeText(getString(R.string.library_section_appearance), 13f, p.inkSecondary);
-        appHeading.setTypeface(Typeface.DEFAULT_BOLD);
-        addWithMargin(container, appHeading, 18);
+        TextView playbackHeading = makeText(getString(R.string.library_section_playback), 13f, p.inkSecondary);
+        playbackHeading.setTypeface(Typeface.DEFAULT_BOLD);
+        addWithMargin(container, playbackHeading, 18);
 
-        LinearLayout appearanceCard = makeCard(18, 1.5f, 16, 15);
-        appearanceCard.addView(makeHeading(
-                getString(p.dark ? R.string.theme_label_dark : R.string.theme_label_light), 16));
-        TextView appDesc = makeText(getString(R.string.library_appearance_desc), 13.5f, p.inkSecondary);
-        appDesc.setLineSpacing(0f, 1.35f);
-        addWithMargin(appearanceCard, appDesc, 5);
+        LinearLayout playbackCard = makeCard(18, 1.5f, 16, 15);
+        UiTheme.IconPillButton volumeBtn = makeCompactIconPill(
+                R.drawable.ic_volume, getString(R.string.app_volume), p.lattePill, p.brandInk, 0);
+        volumeBtn.setMinimumHeight(dp(48));
+        volumeBtn.setOnClickListener(v -> showVolumeDialog());
+        addWithMargin(playbackCard, volumeBtn, 0);
 
-        LinearLayout prefActions = new LinearLayout(this);
-        prefActions.setOrientation(LinearLayout.HORIZONTAL);
-        prefActions.setGravity(Gravity.CENTER_VERTICAL);
-
-        UiTheme.IconPillButton themeSwitchBtn = makeCompactIconPill(
-                R.drawable.ic_contrast, getString(R.string.theme_switch_btn), p.lattePill, p.brandInk, 0);
-        themeSwitchBtn.setMinimumHeight(dp(42));
-        themeSwitchBtn.setPadding(dp(14), dp(8), dp(14), dp(8));
-        themeSwitchBtn.setOnClickListener(v -> toggleTheme());
-        prefActions.addView(themeSwitchBtn);
+        libraryHapticBtn = makeCompactIconPill(0, hapticStatus(), p.surfaceAlt, p.brandInk, 0);
+        libraryHapticBtn.setMinimumHeight(dp(48));
+        libraryHapticBtn.setOnClickListener(v -> showHapticStrengthDialog());
+        addWithMargin(playbackCard, libraryHapticBtn, 8);
 
         librarySpeedBtn = new Button(this);
         librarySpeedBtn.setAllCaps(false);
         librarySpeedBtn.setTextSize(13f);
         librarySpeedBtn.setTypeface(Typeface.DEFAULT_BOLD);
         librarySpeedBtn.setTextColor(p.brandInk);
-        librarySpeedBtn.setMinimumHeight(dp(42));
+        librarySpeedBtn.setMinimumHeight(dp(48));
         librarySpeedBtn.setMinimumWidth(0);
         librarySpeedBtn.setPadding(dp(14), dp(8), dp(14), dp(8));
         librarySpeedBtn.setStateListAnimator(null);
         librarySpeedBtn.setBackground(UiTheme.filledButton(this, p, p.surfaceAlt, 0, 21));
         librarySpeedBtn.setOnClickListener(v -> cyclePlaybackSpeed());
-        LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(-2, -2);
-        spLp.leftMargin = dp(8);
-        prefActions.addView(librarySpeedBtn, spLp);
-
-        addWithMargin(appearanceCard, prefActions, 12);
-        addWithMargin(container, appearanceCard, 8);
+        addWithMargin(playbackCard, librarySpeedBtn, 8);
+        addWithMargin(container, playbackCard, 8);
 
         TextView cloudHeading = makeText(getString(R.string.library_section_cloud), 13f, p.inkSecondary);
         cloudHeading.setTypeface(Typeface.DEFAULT_BOLD);
@@ -740,7 +739,7 @@ public final class MainActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.VERTICAL);
         bar.setBackgroundColor(p.surface);
-        if (!p.dark) bar.setElevation(dp(8));
+        bar.setElevation(dp(8));
 
         View topHairline = new View(this);
         topHairline.setBackgroundColor(p.divider);
@@ -831,7 +830,7 @@ public final class MainActivity extends Activity {
 
     private void showQuickSettingsMenu() {
         String speedText = "播放倍速：" + SPEED_LABELS[speedIndex] + "（点击切换）";
-        String themeText = p.dark ? "切换为暖米白浅色模式" : "切换为高对比深色模式";
+        String volumeText = getString(R.string.app_volume_status, volumePercent);
         boolean online = !getCloudUrl().trim().isEmpty();
         String cloudText = "云端问答服务（" + (online ? "已配置" : "离线本地") + "）";
 
@@ -839,7 +838,7 @@ public final class MainActivity extends Activity {
                 "切换演示图表…",
                 "听取当前图表摘要",
                 speedText,
-                themeText,
+                volumeText,
                 cloudText
         };
         new AlertDialog.Builder(this)
@@ -855,7 +854,7 @@ public final class MainActivity extends Activity {
                         Toast.makeText(this, "当前播放倍速：" + SPEED_LABELS[speedIndex],
                                 Toast.LENGTH_SHORT).show();
                     } else if (which == 3) {
-                        toggleTheme();
+                        showVolumeDialog();
                     } else if (which == 4) {
                         showCloudConfigDialog();
                     }
@@ -863,12 +862,73 @@ public final class MainActivity extends Activity {
                 .show();
     }
 
-    private void toggleTheme() {
-        boolean nextDark = !p.dark;
-        prefs.edit().putBoolean(KEY_DARK_MODE, nextDark).apply();
-        Toast.makeText(this, nextDark ? R.string.theme_switched_dark : R.string.theme_switched_light,
-                Toast.LENGTH_SHORT).show();
-        recreate();
+    private void showVolumeDialog() {
+        LinearLayout controls = new LinearLayout(this);
+        controls.setOrientation(LinearLayout.VERTICAL);
+        controls.setPadding(dp(24), dp(12), dp(24), 0);
+
+        TextView value = makeText(getString(R.string.volume_percent, volumePercent), 16f, p.inkPrimary);
+        value.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        controls.addView(value);
+
+        SeekBar slider = new SeekBar(this);
+        slider.setContentDescription(getString(R.string.app_volume));
+        slider.setMax(MAX_VOLUME_PERCENT);
+        slider.setProgress(volumePercent);
+        slider.setKeyProgressIncrement(5);
+        controls.addView(slider, new LinearLayout.LayoutParams(-1, dp(48)));
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                volumePercent = progress;
+                prefs.edit().putInt(KEY_APP_VOLUME, progress).apply();
+                tone.setVolume(appVolume());
+                if (progress == 0 && speechReady) speech.stop();
+                value.setText(getString(R.string.volume_percent, progress));
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {}
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {}
+        });
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.app_volume)
+                .setView(controls)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    private float appVolume() {
+        return volumePercent / (float) MAX_VOLUME_PERCENT;
+    }
+
+    private String hapticStatus() {
+        return getString(R.string.turn_haptic_status, getString(hapticStrength.label));
+    }
+
+    private void showHapticStrengthDialog() {
+        ChartView.HapticStrength[] strengths = ChartView.HapticStrength.values();
+        String[] labels = new String[strengths.length];
+        for (int index = 0; index < strengths.length; index++) {
+            labels[index] = getString(strengths[index].label);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.turn_haptic_title)
+                .setSingleChoiceItems(labels, hapticStrength.ordinal(), (dialog, selected) -> {
+                    hapticStrength = strengths[selected];
+                    prefs.edit().putString(KEY_TURN_HAPTICS, hapticStrength.name()).apply();
+                    chartView.setHapticStrength(hapticStrength);
+                    chartView.vibrateTurn();
+                    libraryHapticBtn.updateContent(0, hapticStatus(), p.brandInk,
+                            UiTheme.filledButton(this, p, p.surfaceAlt, 0, 18), null);
+                    dialog.dismiss();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void cyclePlaybackSpeed() {
@@ -1361,7 +1421,7 @@ public final class MainActivity extends Activity {
 
         TextView tv = makeText(getString(R.string.asking_progress), 14, p.inkSecondary);
         tv.setBackground(UiTheme.chatBubbleAssistant(this, p));
-        if (!p.dark) tv.setElevation(dp(1.2f));
+        tv.setElevation(dp(1.2f));
         tv.setPadding(dp(15), dp(11), dp(15), dp(11));
         loadingBubble.addView(tv, new LinearLayout.LayoutParams(-2, -2));
 
@@ -1396,7 +1456,7 @@ public final class MainActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(UiTheme.chatBubbleAssistant(this, p));
-        if (!p.dark) card.setElevation(dp(1.8f));
+        card.setElevation(dp(1.8f));
         card.setPadding(dp(16), dp(14), dp(16), dp(14));
 
         LinearLayout metaHeader = new LinearLayout(this);
@@ -1653,7 +1713,7 @@ public final class MainActivity extends Activity {
     private void rebuildLibraryCards() {
         libraryChartsContainer.removeAllViews();
         String[] descriptions = {
-                "甲、乙两组一至五月精确成绩对比，支持双音色触听、交点轻振与双线比较。",
+                "甲、乙两组一至五月精确成绩对比，支持走势触听、转折振动与双线比较。",
                 "本周早晚气温图像估读，带误差区间棒，演示“约”字播报与误差重叠难以区分。",
                 "纵轴部分刻度模糊的实验波动图，中段缺值但保留走势高度，可完整听出起伏。"
         };
@@ -1666,8 +1726,8 @@ public final class MainActivity extends Activity {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setBackground(UiTheme.card(
-                    this, p.surface, active ? p.brand : (p.dark ? p.border : 0), 18));
-            if (!p.dark) card.setElevation(dp(active ? 2.5f : 1.5f));
+                    this, p.surface, active ? p.brand : 0, 18));
+            card.setElevation(dp(active ? 2.5f : 1.5f));
             card.setPadding(dp(16), dp(15), dp(16), dp(15));
             card.setClickable(true);
             card.setFocusable(true);
@@ -1779,7 +1839,7 @@ public final class MainActivity extends Activity {
         boolean online = !url.isEmpty();
         if (settingsSquareBtn != null) {
             settingsSquareBtn.setBackground(UiTheme.filledButton(
-                    this, p, online ? p.lattePill : p.surface, p.dark ? p.border : 0, 14));
+                    this, p, online ? p.lattePill : p.surface, 0, 14));
             settingsSquareBtn.setImageTintList(ColorStateList.valueOf(
                     online ? p.brand : p.inkPrimary));
         }
@@ -1818,8 +1878,10 @@ public final class MainActivity extends Activity {
     }
 
     private void speak(String message) {
-        if (speechReady && !touchExploration()) {
-            speech.speak(message, TextToSpeech.QUEUE_FLUSH, null, "chart");
+        if (speechReady && !touchExploration() && volumePercent > 0) {
+            Bundle params = new Bundle();
+            params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, appVolume());
+            speech.speak(message, TextToSpeech.QUEUE_FLUSH, params, "chart");
         }
     }
 
@@ -1874,8 +1936,8 @@ public final class MainActivity extends Activity {
     private LinearLayout makeCard(float radiusDp, float elevationDp, int padH, int padV) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(UiTheme.card(this, p.surface, p.dark ? p.border : 0, radiusDp));
-        if (!p.dark && elevationDp > 0) card.setElevation(dp(elevationDp));
+        card.setBackground(UiTheme.card(this, p.surface, 0, radiusDp));
+        if (elevationDp > 0) card.setElevation(dp(elevationDp));
         card.setPadding(dp(padH), dp(padV), dp(padH), dp(padV));
         return card;
     }

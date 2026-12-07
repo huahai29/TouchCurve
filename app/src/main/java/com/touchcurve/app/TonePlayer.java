@@ -8,7 +8,7 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.util.Log;
 
-/** Owns one streaming track on one worker. Supports continuous touch/playback tone and brief step blips. */
+/** Owns one streaming track for curve exploration and discrete step previews. */
 final class TonePlayer implements AutoCloseable {
     private final Object signal = new Object();
     private final Runnable onError;
@@ -16,57 +16,64 @@ final class TonePlayer implements AutoCloseable {
     private boolean active;
     private boolean closed;
     private long generation;
-    private double targetHz;
-    private int targetTimbre;
+    private ChartEngine.Sound target;
+    private float volume = 1f;
     private long autoStopUptimeMs;
 
     TonePlayer(Runnable onError) {
         this.onError = onError;
     }
 
-    void startTone(double hz) {
-        startTone(hz, 0);
-    }
-
-    void startTone(double hz, int timbre) {
-        startInternal(hz, timbre, 0L);
-    }
-
-    /** Plays a subtle 105ms pitch cue when stepping discretely across data points. */
-    void playStepBlip(double hz, int timbre) {
-        if (Double.isNaN(hz) || hz <= 0) return;
-        startInternal(hz, timbre, SystemClock.uptimeMillis() + 105L);
-    }
-
-    private void startInternal(double hz, int timbre, long stopAtMs) {
+    void playStepBlip(ChartEngine.Sound sound) {
+        if (sound == null) return;
         synchronized (signal) {
-            if (closed) return;
-            targetHz = hz;
-            targetTimbre = timbre;
-            autoStopUptimeMs = stopAtMs;
-            active = true;
-            generation++;
-            if (worker == null) {
-                worker = new Thread(this::run, "touchcurve-audio");
-                worker.start();
-            }
-            signal.notifyAll();
+            if (!closed) startLocked(sound, SystemClock.uptimeMillis() + 160L);
         }
     }
 
-    void retune(double hz) {
+    void playCurve(ChartEngine.Sound sound) {
         synchronized (signal) {
-            if (active && !closed) targetHz = hz;
+            if (closed) return;
+            if (sound == null) {
+                stopLocked();
+            } else if (active && autoStopUptimeMs == 0L) {
+                target = sound;
+            } else {
+                startLocked(sound, 0L);
+            }
+        }
+    }
+
+    private void startLocked(ChartEngine.Sound sound, long stopAtMs) {
+        target = sound;
+        autoStopUptimeMs = stopAtMs;
+        active = true;
+        generation++;
+        if (worker == null) {
+            worker = new Thread(this::run, "touchcurve-audio");
+            worker.start();
+        }
+        signal.notifyAll();
+    }
+
+    void setVolume(float volume) {
+        synchronized (signal) {
+            this.volume = volume;
         }
     }
 
     void stopTone() {
         synchronized (signal) {
-            active = false;
-            autoStopUptimeMs = 0L;
-            generation++;
-            signal.notifyAll();
+            stopLocked();
         }
+    }
+
+    private void stopLocked() {
+        if (!active) return;
+        active = false;
+        autoStopUptimeMs = 0L;
+        generation++;
+        signal.notifyAll();
     }
 
     @Override
@@ -107,10 +114,11 @@ final class TonePlayer implements AutoCloseable {
             Oscillator oscillator = new Oscillator(sampleRate);
             int offset = pcm.length;
             long playingGeneration = -1;
+            float appliedVolume = 1f;
 
             while (true) {
-                double hz;
-                int timbre;
+                ChartEngine.Sound sound;
+                float currentVolume;
                 long currentGeneration;
                 synchronized (signal) {
                     if (closed) break;
@@ -127,25 +135,29 @@ final class TonePlayer implements AutoCloseable {
                         signal.wait();
                         continue;
                     }
-                    hz = targetHz;
-                    timbre = targetTimbre;
+                    sound = target;
+                    currentVolume = volume;
                     currentGeneration = generation;
+                }
+                if (currentVolume != appliedVolume) {
+                    if (track.setVolume(currentVolume) != AudioTrack.SUCCESS) {
+                        throw new IllegalStateException("AudioTrack volume");
+                    }
+                    appliedVolume = currentVolume;
                 }
                 if (!playing || playingGeneration != currentGeneration) {
                     if (playing) {
                         track.pause();
                         track.flush();
                     }
-                    oscillator.setTimbre(timbre);
-                    oscillator.reset(hz);
+                    oscillator.reset(sound);
                     offset = pcm.length;
                     track.play();
                     playing = true;
                     playingGeneration = currentGeneration;
                 }
                 if (offset == pcm.length) {
-                    oscillator.setTimbre(timbre);
-                    oscillator.render(pcm, hz);
+                    oscillator.render(pcm, sound);
                     offset = 0;
                 }
                 synchronized (signal) {

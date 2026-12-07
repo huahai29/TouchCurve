@@ -13,7 +13,6 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.KeyEvent;
@@ -22,8 +21,6 @@ import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.animation.LinearInterpolator;
 
-import java.util.Collections;
-import java.util.List;
 
 /**
  * Interactive multi-sensory line chart matching the warm linen & espresso visual design,
@@ -32,9 +29,24 @@ import java.util.List;
 final class ChartView extends View {
     interface Listener {
         void onCursorChanged(boolean discrete);
-        void onFeatureDetected(ChartContract.FeatureMarker marker);
         void onPlaybackStateChanged(boolean playing);
         void onTouchExplorationStarted();
+    }
+
+    enum HapticStrength {
+        LIGHT(R.string.turn_haptic_light, 120, 24),
+        STANDARD(R.string.turn_haptic_standard, 240, 36),
+        STRONG(R.string.turn_haptic_strong, 255, 60);
+
+        final int label;
+        final int amplitude;
+        final int durationMs;
+
+        HapticStrength(int label, int amplitude, int durationMs) {
+            this.label = label;
+            this.amplitude = amplitude;
+            this.durationMs = durationMs;
+        }
     }
 
     private final TonePlayer tone;
@@ -50,7 +62,8 @@ final class ChartView extends View {
 
     private UiTheme.Palette palette;
     private ChartContract.Chart chart;
-    private List<ChartContract.FeatureMarker> features = Collections.emptyList();
+    private boolean[] turns;
+    private HapticStrength hapticStrength = HapticStrength.STANDARD;
     private int activeSeries;
     private double cursor;
     private boolean comparing;
@@ -61,10 +74,8 @@ final class ChartView extends View {
 
     private int pointer = MotionEvent.INVALID_POINTER_ID;
     private ValueAnimator playbackAnimator;
-    private boolean playbackToneStarted;
-    private double livePitchHz = Double.NaN;
-    private int lastHapticMarkerIdx = -1;
-    private long lastHapticMs;
+    private ChartEngine.Direction liveDirection;
+    private int lastVibratedTurn = -1;
 
     ChartView(Context context, ChartContract.Chart initialChart, UiTheme.Palette palette,
               TonePlayer tone, Listener listener) {
@@ -103,10 +114,9 @@ final class ChartView extends View {
         this.highlightStart = -1;
         this.highlightEnd = -1;
         this.highlightBadge = null;
-        this.lastHapticMarkerIdx = -1;
         String title = newChart.title != null ? newChart.title : newChart.chartId;
         setContentDescription(getContext().getString(R.string.graph_name, title));
-        refreshFeatures();
+        refreshTurns();
         rebuildPaths();
         invalidate();
     }
@@ -142,7 +152,7 @@ final class ChartView extends View {
     void setSeries(int index) {
         if (index < 0 || index >= chart.seriesCount()) return;
         activeSeries = index;
-        refreshFeatures();
+        refreshTurns();
         rebuildPaths();
         invalidate();
     }
@@ -186,18 +196,15 @@ final class ChartView extends View {
             return false;
         }
         int target = stepTarget(direction);
+        vibrateAcrossTurn(target);
         setCursor(target, true);
-        playDiscreteStepCue(target);
+        tone.playStepBlip(ChartEngine.curveSound(chart, activeSeries, target, direction > 0));
         return true;
     }
 
     void playDiscreteStepCue(int pointIndex) {
         if (pointer != MotionEvent.INVALID_POINTER_ID || isPlaying()) return;
-        double ratio = chart.heightRatio(activeSeries, pointIndex);
-        double hz = ChartEngine.frequencyForHeightRatio(ratio);
-        if (!Double.isNaN(hz)) {
-            tone.playStepBlip(hz, activeSeries);
-        }
+        tone.playStepBlip(ChartEngine.curveSound(chart, activeSeries, pointIndex, false));
     }
 
     void playRange(int startIndex, int endIndex, Runnable onComplete) {
@@ -211,9 +218,9 @@ final class ChartView extends View {
             if (onComplete != null) onComplete.run();
             return;
         }
-        lastHapticMarkerIdx = -1;
-        playbackToneStarted = false;
-        long baseMs = Math.max(1350L, (e - s) * 680L);
+        lastVibratedTurn = -1;
+        setCursor(s, false);
+        long baseMs = (e - s) * 1500L;
         long durationMs = Math.max(750L, Math.round(baseMs / playbackSpeed));
         ValueAnimator animator = ValueAnimator.ofFloat((float) s, (float) e);
         animator.setDuration(durationMs);
@@ -221,19 +228,7 @@ final class ChartView extends View {
         animator.addUpdateListener(anim -> {
             if (playbackAnimator != anim) return;
             float pos = (Float) anim.getAnimatedValue();
-            double ratio = ChartEngine.interpolatedHeightRatio(chart, activeSeries, pos);
-            double hz = ChartEngine.frequencyForHeightRatio(ratio);
-            livePitchHz = hz;
-            setCursor(pos, false);
-            checkFeatureCross(pos);
-            if (!Double.isNaN(hz)) {
-                if (!playbackToneStarted) {
-                    tone.startTone(hz, activeSeries);
-                    playbackToneStarted = true;
-                } else {
-                    tone.retune(hz);
-                }
-            }
+            explorePosition(pos, pos >= e, true);
         });
         animator.addListener(new AnimatorListenerAdapter() {
             private boolean cancelled;
@@ -247,8 +242,7 @@ final class ChartView extends View {
             public void onAnimationEnd(Animator animation) {
                 if (playbackAnimator == animation) {
                     playbackAnimator = null;
-                    playbackToneStarted = false;
-                    livePitchHz = Double.NaN;
+                    liveDirection = null;
                     tone.stopTone();
                     listener.onPlaybackStateChanged(false);
                     if (!cancelled) {
@@ -273,8 +267,7 @@ final class ChartView extends View {
         if (playbackAnimator != null) {
             ValueAnimator anim = playbackAnimator;
             playbackAnimator = null;
-            playbackToneStarted = false;
-            livePitchHz = Double.NaN;
+            liveDirection = null;
             anim.cancel();
             tone.stopTone();
             invalidate();
@@ -289,7 +282,7 @@ final class ChartView extends View {
 
     private void cancelDragOnly() {
         pointer = MotionEvent.INVALID_POINTER_ID;
-        livePitchHz = Double.NaN;
+        liveDirection = null;
         tone.stopTone();
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
         invalidate();
@@ -312,13 +305,6 @@ final class ChartView extends View {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(palette.surface);
         canvas.drawRoundRect(0, 0, getWidth(), getHeight(), dp(18), dp(18), paint);
-        if (palette.dark) {
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(dp(1));
-            paint.setColor(palette.border);
-            canvas.drawRoundRect(dp(0.5f), dp(0.5f), getWidth() - dp(0.5f), getHeight() - dp(0.5f),
-                    dp(18), dp(18), paint);
-        }
 
         drawTopHeader(canvas);
         drawGridAndAxes(canvas);
@@ -341,7 +327,7 @@ final class ChartView extends View {
     }
 
     private void drawTopHeader(Canvas canvas) {
-        // Left: "单位：分" (plus quiet Hz indicator while sounding)
+        // Show the instrument currently used to convey the curve direction.
         paint.setStyle(Paint.Style.FILL);
         paint.setTextAlign(Paint.Align.LEFT);
         paint.setTypeface(Typeface.DEFAULT);
@@ -351,12 +337,16 @@ final class ChartView extends View {
         String baseCaption = chart.yAxis.domain != null
                 ? (chart.yAxis.unit != null && !chart.yAxis.unit.isEmpty() ? ("单位：" + chart.yAxis.unit) : "")
                 : getContext().getString(R.string.relative_trend_axis);
-        boolean sounding = (pointer != MotionEvent.INVALID_POINTER_ID || isPlaying())
-                && !Double.isNaN(livePitchHz);
-        String leftCaption = sounding
-                ? (baseCaption.isEmpty() ? (Math.round(livePitchHz) + " Hz")
-                : (baseCaption + "  ·  " + Math.round(livePitchHz) + " Hz"))
-                : baseCaption;
+        String leftCaption = baseCaption;
+        if (liveDirection != null) {
+            int label = switch (liveDirection) {
+                case RISING -> R.string.curve_sound_rising;
+                case FALLING -> R.string.curve_sound_falling;
+                case FLAT -> R.string.curve_sound_flat;
+            };
+            String description = getContext().getString(label);
+            leftCaption = baseCaption.isEmpty() ? description : baseCaption + "  ·  " + description;
+        }
         if (!leftCaption.isEmpty()) {
             canvas.drawText(leftCaption, dp(16), dp(24), paint);
         }
@@ -640,7 +630,7 @@ final class ChartView extends View {
                 }
                 stopPlayback(true);
                 pointer = event.getPointerId(0);
-                lastHapticMarkerIdx = -1;
+                lastVibratedTurn = -1;
                 if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 listener.onTouchExplorationStarted();
                 drag(event.getX(), true);
@@ -677,46 +667,40 @@ final class ChartView extends View {
         if (Math.abs(x - xAtPointIndex((int) nearest)) <= dp(4.5f)) {
             position = nearest;
         }
-        double ratio = ChartEngine.interpolatedHeightRatio(chart, activeSeries, position);
-        double hz = ChartEngine.frequencyForHeightRatio(ratio);
-        livePitchHz = hz;
+        explorePosition(position, position < cursor, !start);
+    }
+
+    private void explorePosition(double position, boolean incoming, boolean checkTurn) {
+        ChartEngine.Sound sound = ChartEngine.curveSound(chart, activeSeries, position, incoming);
+        liveDirection = sound == null ? null : sound.direction;
+        if (checkTurn) vibrateAcrossTurn(position);
         setCursor(position, false);
-        checkFeatureCross(position);
-        if (!Double.isNaN(hz)) {
-            if (start) tone.startTone(hz, activeSeries);
-            else tone.retune(hz);
-        } else {
-            tone.stopTone();
+        tone.playCurve(sound);
+    }
+
+    private void vibrateAcrossTurn(double position) {
+        int crossing = ChartEngine.crossedTurn(turns, cursor, position);
+        if (crossing >= 0 && crossing != lastVibratedTurn) {
+            lastVibratedTurn = crossing;
+            vibrateTurn();
+        } else if (lastVibratedTurn >= 0 && Math.abs(position - lastVibratedTurn) > 0.25) {
+            lastVibratedTurn = -1;
         }
     }
 
-    private void checkFeatureCross(double position) {
-        for (int i = 0; i < features.size(); i++) {
-            ChartContract.FeatureMarker m = features.get(i);
-            if (Math.abs(position - m.position) <= 0.12) {
-                long now = SystemClock.uptimeMillis();
-                if (lastHapticMarkerIdx != i || now - lastHapticMs > 450L) {
-                    lastHapticMarkerIdx = i;
-                    lastHapticMs = now;
-                    triggerHapticTick();
-                    listener.onFeatureDetected(m);
-                }
-                return;
-            }
-        }
-        if (lastHapticMarkerIdx >= 0 && Math.abs(position - features.get(lastHapticMarkerIdx).position) > 0.25) {
-            lastHapticMarkerIdx = -1;
-        }
+    void setHapticStrength(HapticStrength strength) {
+        hapticStrength = strength;
     }
 
     @SuppressWarnings("deprecation")
-    private void triggerHapticTick() {
+    void vibrateTurn() {
         if (vibrator == null || !vibrator.hasVibrator()) return;
         try {
             if (Build.VERSION.SDK_INT >= 26) {
-                vibrator.vibrate(VibrationEffect.createOneShot(18, 120));
+                int amplitude = vibrator.hasAmplitudeControl() ? hapticStrength.amplitude : VibrationEffect.DEFAULT_AMPLITUDE;
+                vibrator.vibrate(VibrationEffect.createOneShot(hapticStrength.durationMs, amplitude));
             } else {
-                vibrator.vibrate(18);
+                vibrator.vibrate(hapticStrength.durationMs);
             }
         } catch (SecurityException ignored) {
         }
@@ -728,8 +712,9 @@ final class ChartView extends View {
         super.onDetachedFromWindow();
     }
 
-    private void refreshFeatures() {
-        features = chart != null ? ChartEngine.detectFeatures(chart, activeSeries) : Collections.emptyList();
+    private void refreshTurns() {
+        turns = ChartEngine.turningPoints(chart, activeSeries);
+        lastVibratedTurn = -1;
     }
 
     private void rebuildPaths() {

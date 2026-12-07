@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">摸得到的曲线</string>
     <string name="version_badge">V0.3</string>
-    <string name="subtitle">按住图表左右拖动听走势，经过峰值、谷值或交点会轻振提示。</string>
+    <string name="subtitle">按住图表左右拖动听走势，经过峰值或谷值会振动提示。</string>
 
     <string name="tab_explore">探索</string>
     <string name="tab_qa">问答</string>
@@ -52,17 +52,22 @@
     <string name="cd_speak">朗读当前点数据</string>
     <string name="cd_send">发送问题</string>
     <string name="cd_voice_input">语音输入问题</string>
-    <string name="cd_settings">打开云端与连接设置</string>
+    <string name="cd_settings">打开快捷设置</string>
     <string name="cd_summary">听取图表摘要</string>
-    <string name="cd_theme_toggle">切换浅色与高对比深色模式</string>
     <string name="cd_chart_picker">点击切换当前图表</string>
     <string name="cd_speed">切换走势播放倍速，当前 %1$s</string>
 
-    <string name="theme_switched_dark">已切换至低视力高对比深色模式</string>
-    <string name="theme_switched_light">已切换至温润浅色模式</string>
-    <string name="theme_label_dark">高对比深色模式（已开启）</string>
-    <string name="theme_label_light">温润浅色模式（当前）</string>
-    <string name="theme_switch_btn">切换显示主题</string>
+    <string name="app_volume">应用音量</string>
+    <string name="app_volume_status">应用音量 · %1$d%%</string>
+    <string name="volume_percent">%1$d%%</string>
+    <string name="turn_haptic_title">转折点振动</string>
+    <string name="turn_haptic_status">转折点振动 · %1$s</string>
+    <string name="turn_haptic_light">轻</string>
+    <string name="turn_haptic_standard">标准</string>
+    <string name="turn_haptic_strong">强</string>
+    <string name="curve_sound_rising">竹笛 · 上升</string>
+    <string name="curve_sound_falling">箫 · 下降</string>
+    <string name="curve_sound_flat">平稳</string>
 
     <string name="voice_prompt">请说出您想查询的图表问题</string>
     <string name="voice_unavailable">当前设备未安装可用的语音识别服务，请使用键盘或快捷问题。</string>
@@ -99,12 +104,11 @@
 
     <string name="library_heading">图表与设置</string>
     <string name="library_section_charts">内置演示图表</string>
-    <string name="library_section_appearance">显示与低视力辅助</string>
+    <string name="library_section_playback">声音与播放</string>
     <string name="library_section_cloud">端云协同设置</string>
     <string name="library_section_guide">触听与读屏说明</string>
     <string name="library_active_badge">当前使用</string>
-    <string name="library_appearance_desc">支持一键切换高对比深色模式（黑底高亮曲线），减轻畏光并提升曲线辨识度；两条曲线同时以不同音色（柔和正弦波 / 泛音音色）与线型区分。</string>
-    <string name="library_guide_text">1. 在「探索」页按住图表横向滑动，音高随曲线高低变化，两条曲线具有不同音色，经过峰谷或交点会轻振提示。\n2. 支持 0.75× / 1.0× / 1.5× 倍速播放整体走势；点击上一点/下一点时附带短促音高提示，兼容 TalkBack 焦点操作。\n3. 在「问答」页支持语音提问与分段摘要，每段定量结论均可点击「回到数据点 / 回到区间」在图上核对。</string>
+    <string name="library_guide_text">1. 在「探索」页横向拖动图表。上升听竹笛，下降听箫，曲线越高声音越响，坡越陡换音越快。\n2. 经过峰谷会振动一次，可在「声音与播放」调整强度。支持调整走势倍速和使用 TalkBack 逐点浏览。\n3. 「问答」支持语音提问和分段摘要。点「回到数据点」或「回到区间」可以在图上核对。</string>
 
     <string name="audio_unavailable">无法播放音调，请检查手机的媒体音频。</string>
     <string name="empty_question_tip">请先输入问题，或点击快捷提问。</string>

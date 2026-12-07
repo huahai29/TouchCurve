@@ -9,12 +9,13 @@ public final class CoreTests {
 
     public static void main(String[] args) throws Exception {
         testLegacyV02Core();
+        testCurveSonification();
         testV03ContractAndDemoCharts();
         testV03OperationsAndUncertainty();
         testV03FeaturesAndTrendFallback();
         testV03ContractJson();
         testV03LocalIntentParser();
-        System.out.println("PASS: V0.2 core + V0.3 contract, engine, uncertainty, features, JSON codec, and local parser.");
+        System.out.println("PASS: charts, sonification, turning points, JSON codec, and local parser.");
     }
 
     private static void testLegacyV02Core() {
@@ -54,45 +55,44 @@ public final class CoreTests {
         equal(200, tied.frequency(-10));
         equal(500, tied.frequency(0));
         equal(800, tied.frequency(10));
+    }
+
+    private static void testCurveSonification() {
+        ChartContract.Chart scores = ChartContract.DemoCharts.scores();
+        ChartEngine.Sound rising = ChartEngine.curveSound(scores, 0, 2, true);
+        ChartEngine.Sound falling = ChartEngine.curveSound(scores, 0, 2, false);
+        check(rising.direction == ChartEngine.Direction.RISING, "incoming slope at the peak is rising");
+        check(falling.direction == ChartEngine.Direction.FALLING, "outgoing slope at the peak is falling");
+        equal(rising.gain, falling.gain);
+        ChartEngine.Sound slightDecline = ChartEngine.curveSound(scores, 1, 2.4, false);
+        check(slightDecline.direction == ChartEngine.Direction.FALLING, "one point decline keeps the xiao voice");
+        check(slightDecline.notesPerSecond < falling.notesPerSecond, "a steeper decline has faster notes");
+        check(ChartEngine.curveSound(scores, 0, 3, true).gain < falling.gain, "lower values play more softly");
+
+        boolean[] turns = ChartEngine.turningPoints(scores, 0);
+        check(Arrays.equals(new boolean[]{false, false, true, true, false}, turns),
+                "only the active curve's peaks and valleys vibrate");
+        equal(2, ChartEngine.crossedTurn(turns, 1.6, 2.4));
+        equal(3, ChartEngine.crossedTurn(turns, 3.4, 2.6));
+        equal(-1, ChartEngine.crossedTurn(turns, 2, 2));
+        equal(-1, ChartEngine.crossedTurn(turns, 2.1, 2.9));
+        boolean[] gentleTurns = ChartEngine.turningPoints(scores, 1);
+        equal(2, ChartEngine.crossedTurn(gentleTurns, 1.8, 2.2));
 
         Oscillator osc = new Oscillator(RATE);
-        short[] oneSecond = new short[RATE];
-        short[] change = new short[RATE];
-        osc.reset(320);
-        osc.render(oneSecond, 320);
-        check(oneSecond[0] == 0, "attack begins at silence");
-        equal(320, measuredHz(oneSecond, 24000, 48000));
-        osc.render(change, 620);
-        check(Math.abs(change[0] - oneSecond[RATE - 1]) < 600,
-                "retune preserves waveform phase");
-        check(measuredHz(change, 480, 1440) < 620, "pitch does not instantly jump");
-        equal(620, measuredHz(change, 24000, 48000));
-        for (short s : change) check(Math.abs((int) s) < 5600, "safe digital amplitude");
-        osc.reset(410);
-        osc.render(oneSecond, 410);
-        check(oneSecond[0] == 0, "new tone begins at silence");
-        equal(410, measuredHz(oneSecond, 24000, 48000));
-
-        // Dual-series harmonic timbre (timbre = 1)
-        Oscillator harmonic = new Oscillator(RATE);
-        harmonic.setTimbre(1);
-        check(harmonic.timbre() == 1, "timbre set to 1");
-        short[] harmonicWave = new short[RATE];
-        harmonic.reset(410);
-        harmonic.render(harmonicWave, 410);
-        check(harmonicWave[0] == 0, "harmonic tone begins at silence");
-        equal(410, measuredHz(harmonicWave, 24000, 48000));
-        boolean differsFromSine = false;
-        for (int i = 24000; i < 26000; i++) {
-            if (Math.abs(harmonicWave[i] - oneSecond[i]) > 250) {
-                differsFromSine = true;
-                break;
-            }
-        }
-        check(differsFromSine, "timbre 1 produces distinct harmonic waveform from sine");
-        for (short s : harmonicWave) {
-            check(Math.abs((int) s) < 5600, "harmonic timbre within safe digital amplitude");
-        }
+        short[] bamboo = new short[RATE];
+        short[] xiao = new short[RATE];
+        ChartEngine.Sound bambooNote = new ChartEngine.Sound(rising.direction, rising.gain, 0);
+        ChartEngine.Sound xiaoNote = new ChartEngine.Sound(falling.direction, falling.gain, 0);
+        osc.reset(bambooNote);
+        osc.render(bamboo, bambooNote);
+        osc.render(xiao, xiaoNote);
+        check(bamboo[0] == 0, "attack begins at silence");
+        check(Math.abs(xiao[0] - bamboo[RATE - 1]) < 600, "switching instruments preserves waveform continuity");
+        check(measuredHz(bamboo, 24000, 48000) > 400, "bamboo uses the higher register");
+        check(measuredHz(xiao, 24000, 48000) < 300, "xiao uses the lower register");
+        for (short s : bamboo) check(Math.abs((int) s) < 12000, "safe bamboo amplitude");
+        for (short s : xiao) check(Math.abs((int) s) < 12000, "safe xiao amplitude");
     }
 
     private static void testV03ContractAndDemoCharts() {
@@ -241,8 +241,8 @@ public final class CoreTests {
         ChartContract.Chart trend = ChartContract.DemoCharts.trendOnly();
         double midRatio = ChartEngine.interpolatedHeightRatio(trend, 0, 1.5);
         equal((0.45 + 0.78) / 2.0, midRatio);
-        double hz = ChartEngine.frequencyForHeightRatio(midRatio);
-        check(hz > 200.0 && hz <= 800.0, "trend chart produces valid tone frequency");
+        ChartEngine.Sound trendSound = ChartEngine.curveSound(trend, 0, 1.5, false);
+        check(trendSound != null && trendSound.gain > 0, "trend chart still produces audio");
         check(Double.isNaN(ChartEngine.interpolatedValue(trend, 0, 1.5)), "missing numeric value returns NaN");
     }
 

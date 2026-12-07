@@ -39,13 +39,6 @@ final class MiniChartView extends View {
         paint.setColor(palette.surfaceAlt);
         canvas.drawRoundRect(0, 0, w, h, dp(14), dp(14), paint);
 
-        if (palette.dark) {
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(dp(1));
-            paint.setColor(palette.border);
-            canvas.drawRoundRect(dp(0.5f), dp(0.5f), w - dp(0.5f), h - dp(0.5f), dp(14), dp(14), paint);
-        }
-
         float left = dp(10);
         float right = w - dp(10);
         float top = dp(10);
