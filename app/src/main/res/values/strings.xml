@@ -2,6 +2,11 @@
     <string name="app_name">摸得到的曲线</string>
     <string name="version_badge">V0.3</string>
     <string name="subtitle">按住图表左右拖动听走势，经过峰值、谷值或交点会轻振提示。</string>
+
+    <string name="tab_explore">探索</string>
+    <string name="tab_qa">问答</string>
+    <string name="tab_library">图表</string>
+
     <string name="cloud_config">云端设置</string>
     <string name="cloud_mode_offline">离线模式</string>
     <string name="cloud_mode_online">云端联调</string>
@@ -15,8 +20,8 @@
 
     <string name="chart_switcher_label">示例图表切换</string>
     <string name="quality_exact">精确数值</string>
-    <string name="quality_estimated">图像估读（含误差）</string>
-    <string name="quality_trend_only">走势可听（部分缺值）</string>
+    <string name="quality_estimated">图像估读</string>
+    <string name="quality_trend_only">走势可听</string>
 
     <string name="graph_name">%1$s折线图</string>
     <string name="graph_state">%1$s，%2$s</string>
@@ -27,9 +32,11 @@
     <string name="readout_tag_interpolated">区间插值</string>
     <string name="readout_tag_estimated">估读约值</string>
     <string name="readout_tag_missing">刻度缺失</string>
+    <string name="hero_missing_title">数值缺失</string>
+    <string name="seg_compare">双线对比</string>
 
-    <string name="play_full">播放整体走势</string>
-    <string name="stop_play">停止播放</string>
+    <string name="play_full">听走势</string>
+    <string name="stop_play">停止</string>
     <string name="speak_current">朗读当前点</string>
     <string name="previous">上一个点</string>
     <string name="next">下一个点</string>
@@ -37,16 +44,28 @@
     <string name="compare">双线比较</string>
     <string name="compare_active">正在双线比较</string>
 
+    <string name="cd_play">播放整条曲线走势</string>
+    <string name="cd_stop">停止播放走势</string>
+    <string name="cd_prev">上一个数据点</string>
+    <string name="cd_next">下一个数据点</string>
+    <string name="cd_speak">朗读当前点数据</string>
+    <string name="cd_send">发送问题</string>
+    <string name="cd_settings">打开云端与连接设置</string>
+    <string name="cd_summary">听取图表摘要</string>
+
     <string name="point_readout">%1$s，%2$s %3$s。</string>
     <string name="point_missing_readout">%1$s，%2$s%3$s（走势仍可触听）。</string>
     <string name="interpolated_readout">%1$s到%2$s之间，%3$s插值约 %4$s。</string>
     <string name="interpolated_trend_readout">%1$s到%2$s之间，%3$s相对高度约 %4$s%%。</string>
     <string name="comparison_readout">%1$s，%2$s %3$s，%4$s %5$s，相差 %6$s。</string>
     <string name="comparison_missing_readout">%1$s缺少部分刻度值（%2$s），无法计算两组差值。</string>
+    <string name="quick_ask_prefix">试试提问：%1$s</string>
 
-    <string name="qa_heading">智能问答与图表摘要</string>
-    <string name="summary_button">听图表摘要</string>
-    <string name="question_hint">输入图表问题，例如：哪段下降过？</string>
+    <string name="qa_heading">智能问答</string>
+    <string name="qa_empty_title">对当前图表有任何疑问？</string>
+    <string name="qa_empty_desc">可以直接点击下方问题，或输入你想核对的数值、区间与差距。</string>
+    <string name="summary_button">听摘要</string>
+    <string name="question_hint">输入图表问题，如：哪段下降过？</string>
     <string name="ask_button">提问</string>
     <string name="asking_progress">正在分析问题并核对数据…</string>
     <string name="status_ok">确定结论</string>
@@ -58,10 +77,18 @@
     <string name="return_to_point">回到数据点 · %1$s</string>
     <string name="return_to_compare">回到对比点 · %1$s</string>
     <string name="return_to_range">回到区间 · %1$s至%2$s</string>
-    <string name="replay_range">重听该区间走势</string>
+    <string name="return_to_qa">返回问答</string>
+    <string name="replay_range">重听区间</string>
     <string name="clear_highlight">清除高亮</string>
     <string name="range_badge_decline">核对区间</string>
 
+    <string name="library_heading">图表与设置</string>
+    <string name="library_section_charts">内置演示图表</string>
+    <string name="library_section_cloud">端云协同设置</string>
+    <string name="library_section_guide">触听与读屏说明</string>
+    <string name="library_active_badge">当前使用</string>
+    <string name="library_guide_text">1. 在「探索」页按住图表横向滑动，音高随曲线高低变化，经过峰谷或两线交点会轻振提示。\n2. 使用双线对比或「上一个点 / 下一个点」可逐点查数，开启 TalkBack 时支持焦点与进度条左右调节。\n3. 在「问答」页听取摘要或提问后，可点击「回到数据点 / 回到区间」直接在图上核对。</string>
+
     <string name="audio_unavailable">无法播放音调，请检查手机的媒体音频。</string>
-    <string name="empty_question_tip">请先输入问题，或点击上方快捷问题。</string>
+    <string name="empty_question_tip">请先输入问题，或点击快捷提问。</string>
 </resources>

@@ -262,8 +262,8 @@ final class ChartView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        float leftInset = Math.min(dp(48), w / 4f);
-        plot.set(leftInset, dp(24), Math.max(leftInset + 1, w - dp(24)), Math.max(dp(40), h - dp(34)));
+        float leftInset = Math.min(dp(46), w / 4f);
+        plot.set(leftInset, dp(26), Math.max(leftInset + 1, w - dp(22)), Math.max(dp(44), h - dp(34)));
         rebuildPaths();
     }
 
@@ -272,17 +272,12 @@ final class ChartView extends View {
         super.onDraw(canvas);
         if (chart == null || plot.width() <= 1 || plot.height() <= 1) return;
 
-        // Card background + crisp 1dp border
+        // Clean borderless elevated white stage (shadow handled by View elevation)
         paint.setShader(null);
         paint.setPathEffect(null);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(UiTheme.SURFACE);
-        canvas.drawRoundRect(0, 0, getWidth(), getHeight(), dp(16), dp(16), paint);
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(dp(1));
-        paint.setColor(UiTheme.BORDER);
-        canvas.drawRoundRect(dp(0.5f), dp(0.5f), getWidth() - dp(0.5f), getHeight() - dp(0.5f),
-                dp(16), dp(16), paint);
+        canvas.drawRoundRect(0, 0, getWidth(), getHeight(), dp(20), dp(20), paint);
 
         drawGridAndAxes(canvas);
         drawHighlightBand(canvas);
@@ -301,7 +296,7 @@ final class ChartView extends View {
 
     private void drawGridAndAxes(Canvas canvas) {
         paint.setTypeface(Typeface.DEFAULT);
-        paint.setTextSize(dp(12));
+        paint.setTextSize(dp(11.5f));
         paint.setTextAlign(Paint.Align.RIGHT);
 
         for (int tick = 0; tick <= 4; tick++) {
@@ -309,7 +304,7 @@ final class ChartView extends View {
             float y = yAtRatio(frac);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(dp(1));
-            paint.setColor(tick == 0 ? UiTheme.BORDER : 0xFFE6EEEC);
+            paint.setColor(tick == 0 ? UiTheme.DIVIDER : 0xFFEEF3F2);
             paint.setPathEffect(tick == 0 ? null : subtleDash);
             canvas.drawLine(plot.left, y, plot.right, y, paint);
             paint.setPathEffect(null);
@@ -317,7 +312,7 @@ final class ChartView extends View {
             if (chart.yAxis.domain != null) {
                 double val = chart.yAxis.domain.min + frac * (chart.yAxis.domain.max - chart.yAxis.domain.min);
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(UiTheme.INK_SECONDARY);
+                paint.setColor(UiTheme.INK_MUTED);
                 canvas.drawText(ChartEngine.formatNumber(val), plot.left - dp(8), y + dp(4), paint);
             }
         }
@@ -331,26 +326,37 @@ final class ChartView extends View {
                 ? (chart.yAxis.unit != null && !chart.yAxis.unit.isEmpty() ? chart.yAxis.unit : "")
                 : getContext().getString(R.string.relative_trend_axis);
         if (!yCaption.isEmpty()) {
-            canvas.drawText(yCaption, dp(10), dp(15), paint);
+            canvas.drawText(yCaption, dp(14), dp(16), paint);
         }
 
-        // Axes lines
+        // Subtle baseline & left axis
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(dp(1.2f));
-        paint.setColor(UiTheme.BORDER);
+        paint.setStrokeWidth(dp(1.1f));
+        paint.setColor(UiTheme.DIVIDER);
         canvas.drawLine(plot.left, plot.top, plot.left, plot.bottom, paint);
         canvas.drawLine(plot.left, plot.bottom, plot.right, plot.bottom, paint);
 
-        // X-axis point labels
-        paint.setStyle(Paint.Style.FILL);
+        // X-axis point labels with active capsule highlight
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTextSize(dp(12));
         int nearest = (int) Math.round(cursor);
         for (int i = 0; i < chart.pointCount(); i++) {
             float x = xAtPointIndex(i);
-            paint.setColor(i == nearest ? UiTheme.ACCENT : UiTheme.INK_SECONDARY);
-            paint.setTypeface(i == nearest ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-            canvas.drawText(chart.pointLabel(i), x, plot.bottom + dp(20), paint);
+            String label = chart.pointLabel(i);
+            if (i == nearest) {
+                float w = paint.measureText(label) + dp(14);
+                badgeRect.set(x - w / 2f, plot.bottom + dp(6), x + w / 2f, plot.bottom + dp(25));
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(UiTheme.ACCENT_SOFT);
+                canvas.drawRoundRect(badgeRect, dp(10), dp(10), paint);
+                paint.setColor(UiTheme.ACCENT);
+                paint.setTypeface(Typeface.DEFAULT_BOLD);
+            } else {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(UiTheme.INK_SECONDARY);
+                paint.setTypeface(Typeface.DEFAULT);
+            }
+            canvas.drawText(label, x, plot.bottom + dp(20), paint);
         }
         paint.setTypeface(Typeface.DEFAULT);
     }
@@ -532,10 +538,12 @@ final class ChartView extends View {
 
     private void drawCursorDot(Canvas canvas, float x, float y, int innerColor) {
         paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Color.argb(42, Color.red(innerColor), Color.green(innerColor), Color.blue(innerColor)));
+        canvas.drawCircle(x, y, dp(13.5f), paint);
         paint.setColor(Color.WHITE);
         canvas.drawCircle(x, y, dp(8.5f), paint);
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(dp(1.5f));
+        paint.setStrokeWidth(dp(1.2f));
         paint.setColor(UiTheme.BORDER);
         canvas.drawCircle(x, y, dp(8.5f), paint);
         paint.setStyle(Paint.Style.FILL);
